@@ -1,6 +1,6 @@
 node_modules/
 dist/
-assets/
-site/
-icons/
+/assets/
+/site/
+/icons/
 /*.glb
