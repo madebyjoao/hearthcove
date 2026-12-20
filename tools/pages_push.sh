@@ -1,0 +1,15 @@
+#!/bin/sh
+# Build and push dist/ to the public home-screen app repo (GitHub Pages).
+set -e
+cd "$(dirname "$0")/.."
+node tools/build.mjs
+V=$(grep -o "const VERSION='[^']*'" src/main.js | cut -d"'" -f2)
+TMP=/tmp/hearthcove-play
+rm -rf $TMP
+git clone -q --depth 1 https://github.com/madebyjoao/hearthcove-play $TMP
+find $TMP -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+cp -r dist/. $TMP/
+rm -f $TMP/assets/town.js
+touch $TMP/.nojekyll
+cd $TMP && git add -A && git commit -q -m "Hearthcove $V" && git push -q origin HEAD
+echo "pushed $V"

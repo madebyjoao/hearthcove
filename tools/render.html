@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><body style="margin:0;background:#888">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as SU from 'three/addons/utils/SkeletonUtils.js';
+const S=256;
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+r.setSize(S,S); r.setClearColor(0,0); r.outputColorSpace=THREE.SRGBColorSpace;
+r.toneMapping=THREE.ACESFilmicToneMapping; r.toneMappingExposure=1.15;
+document.body.appendChild(r.domElement);
+const scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xfff4e0,0x8a6a50,1.6));
+const key=new THREE.DirectionalLight(0xffffff,2.4); key.position.set(3,6,5); scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfe0ff,1.2); rim.position.set(-5,3,-4); scene.add(rim);
+const cam=new THREE.PerspectiveCamera(24,1,0.01,100);
+const g=await new GLTFLoader().loadAsync('/items.glb');
+const g2=await new GLTFLoader().loadAsync('/town.glb');const g3=await new GLTFLoader().loadAsync('/food.glb');[...g3.scene.children].forEach(c=>g.scene.add(c));
+[...g2.scene.children].forEach(c=>g.scene.add(c));
+window.names=g.scene.children.map(c=>c.name);
+window.anims=g.animations.map(a=>a.name);
+window.shot=(name,opt={})=>{
+  const o=SU.clone(g.scene.getObjectByName(name));
+  if(opt.hide)o.traverse(c=>{if(c.isMesh&&opt.hide.some(h=>c.name.includes(h)))c.visible=false;});
+  scene.add(o);
+  if(opt.anim){const mx=new THREE.AnimationMixer(o);const cl=g.animations.filter(a=>a.name===opt.anim).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl){mx.clipAction(cl).play();mx.update(opt.t||0.3);}}
+  o.updateMatrixWorld(true);
+  o.rotation.set(opt.rx||0,opt.ry??-0.5,opt.rz||0);
+  o.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(o,true);
+  if(opt.top!=null){box.min.y=box.max.y-(box.max.y-box.min.y)*opt.top;}
+  const sph=box.getBoundingSphere(new THREE.Sphere());
+  const el=opt.el??0.42, d=sph.radius/Math.sin(THREE.MathUtils.degToRad(12))*(opt.zoom||1.02);
+  cam.position.set(sph.center.x, sph.center.y+Math.sin(el)*d, sph.center.z+Math.cos(el)*d);
+  cam.lookAt(sph.center);
+  r.render(scene,cam);
+  scene.remove(o);
+  return r.domElement.toDataURL('image/png');
+};
+window.meshes=n=>{const a=[];g.scene.getObjectByName(n).traverse(c=>{if(c.isMesh)a.push(c.name)});return a};
+window.dbg=()=>{const o=SU.clone(g.scene.getObjectByName('chr_Knight'));const cl=g.animations.find(a=>a.name==='Idle');const mx=new THREE.AnimationMixer(o);mx.clipAction(cl).play();const b=o.getObjectByName('upperarml');const q0=b.quaternion.toArray().map(v=>v.toFixed(3)).join();mx.update(0.6);let sk=null;o.traverse(c=>{if(c.isSkinnedMesh&&!sk)sk=c});return [q0,b.quaternion.toArray().map(v=>v.toFixed(3)).join(),sk.skeleton.bones.includes(b),sk.name,cl.tracks.filter(t=>t.name.startsWith('upperarml')).map(t=>t.name+t.values.length)];};
+window.ready=true;
+</script></body></html>
