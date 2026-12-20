@@ -65,7 +65,10 @@ function hueTex(o,hue){if(hue==null)return;o.traverse(m=>{if(!m.isMesh)return;co
   cx.putImageData(d,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=mt.map.flipY;t.colorSpace=mt.map.colorSpace;n.map=t}return n});if(m.material.length===1)m.material=m.material[0]})}
 window.shotObj=(kind,b,opt={})=>{
   let o;
-  if(kind==='egg')o=eggMesh(b,false);else if(kind==='crack')o=eggMesh(b,true);
+  if(kind==='coins')o=coinObj(b);
+  if(kind==='chestcoins'){o=new THREE.Group();const c=SU.clone(g.scene.getObjectByName('chest_gold'));o.add(c);c.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(c);const w=(bx.max.x-bx.min.x);const pile=coinObj(3);pile.scale.setScalar(w*.42);pile.position.set((bx.max.x+bx.min.x)/2,bx.max.y-w*.04,(bx.max.z+bx.min.z)/2);o.add(pile)}
+  else 
+  if(o);else if(kind==='egg')o=eggMesh(b,false);else if(kind==='crack')o=eggMesh(b,true);
   else{const src=g.scene.getObjectByName(kind==='hatch'||kind==='young'?'chr_dragon1':'chr_dragon2');o=SU.clone(src);hueTex(o,BREED[b].hue);
     const cl=g.animations.filter(a=>a.name===(opt.anim||'Flying_Idle')).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));if(cl){const mx=new THREE.AnimationMixer(o);mx.clipAction(cl).play();mx.update(opt.t||0.8)}
     const w=new THREE.Group();w.add(o);
@@ -75,5 +78,24 @@ window.shotObj=(kind,b,opt={})=>{
   o.name='__tmp';g.scene.add(o);
   const url=window.shot('__tmp',opt);g.scene.remove(o);return url;
 };
+
+// gold coins built in code: rim, face and a raised anchor-star emblem
+const goldM=new THREE.MeshStandardMaterial({color:0xf7bf33,metalness:.2,roughness:.35});
+const goldL=new THREE.MeshStandardMaterial({color:0xffe27a,metalness:.15,roughness:.3});
+const goldD=new THREE.MeshStandardMaterial({color:0xd8901a,metalness:.2,roughness:.4});
+function starShape(R,r,n=5){const s=new THREE.Shape();for(let i=0;i<=n*2;i++){const a=i/(n*2)*Math.PI*2+Math.PI/2,rr=i%2?r:R;const x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?s.lineTo(x,y):s.moveTo(x,y)}return s}
+function coin(){const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.12,48),goldM);g.add(body);
+  for(const sy of [1,-1]){const rim=new THREE.Mesh(new THREE.TorusGeometry(.44,.035,8,48),goldD);rim.rotation.x=Math.PI/2;rim.position.y=sy*.06;g.add(rim);
+    const st=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.26,.11),{depth:.03,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:1}),goldL);st.rotation.x=-sy*Math.PI/2;st.position.y=sy*.06;g.add(st)}
+  return g}
+function coinStack(n,x=0,z=0,y0=0){const g=new THREE.Group();for(let i=0;i<n;i++){const c=coin();c.position.set(x+(Math.sin(i*2.3)*.03),y0+.06+i*.125,z+Math.cos(i*1.7)*.03);c.rotation.y=i*.7;g.add(c)}return g}
+window.coinObj=t=>{const g=new THREE.Group();
+  if(t===0){const c=coin();c.rotation.x=Math.PI/2-0.25;c.rotation.z=.15;g.add(c)}
+  if(t===1){g.add(coinStack(2,-.25,.1));const c=coin();c.rotation.x=Math.PI/2-0.3;c.position.set(.28,.45,0);c.rotation.z=-.2;g.add(c)}
+  if(t===2){g.add(coinStack(5,-.3,0));g.add(coinStack(3,.35,.15));const c=coin();c.rotation.x=Math.PI/2-0.35;c.position.set(.05,.5,.45);g.add(c)}
+  if(t===3){g.add(coinStack(7,-.45,-.1));g.add(coinStack(5,.2,-.3));g.add(coinStack(3,.55,.3));g.add(coinStack(2,-.15,.45));
+    for(let i=0;i<5;i++){const c=coin();c.position.set(-.6+i*.32,.06,.85-((i*7)%3)*.12);c.rotation.set(.3*(i%2),i,.2);g.add(c)}}
+  return g};
 window.ready=true;
 </script></body></html>
