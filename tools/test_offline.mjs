@@ -10,7 +10,7 @@ await p.waitForFunction(()=>navigator.serviceWorker.controller||new Promise(r=>n
 console.log('sw controlling:',await p.evaluate(()=>!!navigator.serviceWorker.controller), 'ver:',await p.textContent('#ver'));
 // play a bit so there is a save
 await p.evaluate(()=>{__S().coins=4321});await p.click('#goBoard');await p.waitForTimeout(300);
-await p.mouse.click(...await p.evaluate(()=>{const g=document.getElementById('grid').getBoundingClientRect();return [g.left+30,g.top+30]}));
+await p.mouse.click(...await p.evaluate(()=>{const g=document.getElementById('grid').getBoundingClientRect();const cs=(g.width-12)/7;return [g.left+6+3.5*cs,g.top+6+.5*cs]}));
 await p.waitForTimeout(300);
 // 2. offline reload
 await ctx.setOffline(true);await p.reload();await ready();

@@ -15,7 +15,7 @@ const key=new THREE.DirectionalLight(0xffffff,2.4); key.position.set(3,6,5); sce
 const rim=new THREE.DirectionalLight(0xbfe0ff,1.2); rim.position.set(-5,3,-4); scene.add(rim);
 const cam=new THREE.PerspectiveCamera(24,1,0.01,100);
 const g=await new GLTFLoader().loadAsync('/items.glb');
-const g2=await new GLTFLoader().loadAsync('/town.glb');const g3=await new GLTFLoader().loadAsync('/food.glb');[...g3.scene.children].forEach(c=>g.scene.add(c));
+const g2=await new GLTFLoader().loadAsync('/town.glb');const g3=await new GLTFLoader().loadAsync('/food.glb');const g4=await new GLTFLoader().loadAsync('/props.glb');[...g4.scene.children].forEach(c=>g.scene.add(c));[...g3.scene.children].forEach(c=>g.scene.add(c));
 [...g2.scene.children].forEach(c=>g.scene.add(c));
 window.names=g.scene.children.map(c=>c.name);
 window.anims=g.animations.map(a=>a.name);

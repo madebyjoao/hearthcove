@@ -4,6 +4,7 @@ const R=p=>path.join(process.cwd(),p), D=p=>R('dist/'+p);
 fs.rmSync(R('dist'),{recursive:true,force:true});
 for(const d of ['dist','dist/assets','dist/fonts','dist/lib/addons/loaders','dist/lib/addons/utils'])fs.mkdirSync(R(d),{recursive:true});
 const main=fs.readFileSync(R('src/main.js'),'utf8');
+const rules=fs.readFileSync(R('src/rules.js'),'utf8');
 const VERSION=main.match(/const VERSION='([^']+)'/)[1];
 // icons -> one js file of webp data URIs
 const icons={};
@@ -15,8 +16,9 @@ for(const f of fs.readdirSync(R('art/icons')).sort()){
 }
 const iconsJs='window.ICONS='+JSON.stringify(icons)+';\n';
 const h=s=>crypto.createHash('sha1').update(s).digest('hex').slice(0,10);
-const hash=h(main+iconsJs+VERSION);
-fs.writeFileSync(D('app.js'),main);
+const hash=h(main+rules+iconsJs+VERSION+fs.readFileSync(R('src/index.html'),'utf8'));
+fs.writeFileSync(D('app.js'),main.replace("from './rules.js'","from './rules.js?v="+hash+"'"));
+fs.writeFileSync(D('rules.js'),rules);
 fs.writeFileSync(D('icons.js'),iconsJs);
 let html=fs.readFileSync(R('src/index.html'),'utf8').replace('__APP__','app.js?v='+hash).replace('src="icons.js"','src="icons.js?v='+hash+'"');
 fs.writeFileSync(D('index.html'),html);
@@ -37,7 +39,7 @@ await sharp(R('art/app-icon.png')).resize(512,512).png().toFile(D('icon-512.png'
 fs.writeFileSync(D('manifest.json'),JSON.stringify({name:'Hearthcove',short_name:'Hearthcove',start_url:'./',scope:'./',display:'standalone',orientation:'any',background_color:'#5fb8f5',theme_color:'#5fb8f5',
   icons:[{src:'icon-180.png',sizes:'180x180',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]},null,1));
 // service worker: offline play on the home-screen app
-const pre=['./','index.html','app.js?v='+hash,'icons.js?v='+hash,'manifest.json','icon-180.png','icon-512.png','assets/town.glb',
+const pre=['./','index.html','app.js?v='+hash,'rules.js?v='+hash,'icons.js?v='+hash,'manifest.json','icon-180.png','icon-512.png','assets/town.glb',
   'lib/three.module.min.js','lib/three.core.min.js','lib/addons/loaders/GLTFLoader.js','lib/addons/utils/BufferGeometryUtils.js',
   ...fs.readdirSync(D('fonts')).map(f=>'fonts/'+f)];
 fs.writeFileSync(D('sw.js'),`// Hearthcove ${VERSION}
