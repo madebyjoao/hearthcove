@@ -9,7 +9,7 @@ rm -rf $TMP
 git clone -q --depth 1 https://github.com/madebyjoao/hearthcove-play $TMP
 find $TMP -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -r dist/. $TMP/
-rm -f $TMP/assets/town.js
+rm -f $TMP/assets/town.js $TMP/assets/extra.js
 touch $TMP/.nojekyll
 cd $TMP && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -q -m "Hearthcove $V" && git -c push.negotiate=true push -q origin HEAD:main
 echo "pushed $V"

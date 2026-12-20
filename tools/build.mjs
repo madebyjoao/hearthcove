@@ -26,6 +26,8 @@ fs.writeFileSync(D('index.html'),html);
 const glb=fs.readFileSync(R('art/town.glb'));
 fs.writeFileSync(D('assets/town.glb'),glb);
 fs.writeFileSync(D('assets/town.js'),'window.TOWN_GLB="'+glb.toString('base64')+'";\n');
+const ex=fs.readFileSync(R('art/extra.glb'));fs.writeFileSync(D('assets/extra.glb'),ex);
+fs.writeFileSync(D('assets/extra.js'),'window.EXTRA_GLB="'+ex.toString('base64')+'";\n');
 // three.js + fonts
 const T='node_modules/three/';
 fs.copyFileSync(R(T+'build/three.module.min.js'),D('lib/three.module.min.js'));
@@ -39,7 +41,7 @@ await sharp(R('art/app-icon.png')).resize(512,512).png().toFile(D('icon-512.png'
 fs.writeFileSync(D('manifest.json'),JSON.stringify({name:'Hearthcove',short_name:'Hearthcove',start_url:'./',scope:'./',display:'standalone',orientation:'any',background_color:'#5fb8f5',theme_color:'#5fb8f5',
   icons:[{src:'icon-180.png',sizes:'180x180',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]},null,1));
 // service worker: offline play on the home-screen app
-const pre=['./','index.html','app.js?v='+hash,'rules.js?v='+hash,'icons.js?v='+hash,'manifest.json','icon-180.png','icon-512.png','assets/town.glb',
+const pre=['./','index.html','app.js?v='+hash,'rules.js?v='+hash,'icons.js?v='+hash,'manifest.json','icon-180.png','icon-512.png','assets/town.glb','assets/extra.glb',
   'lib/three.module.min.js','lib/three.core.min.js','lib/addons/loaders/GLTFLoader.js','lib/addons/utils/BufferGeometryUtils.js',
   ...fs.readdirSync(D('fonts')).map(f=>'fonts/'+f)];
 fs.writeFileSync(D('sw.js'),`// Hearthcove ${VERSION}
