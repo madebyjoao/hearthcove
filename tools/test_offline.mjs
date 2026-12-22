@@ -21,7 +21,7 @@ await ctx.setOffline(false);
 const f='/tmp/srv/play/index.html';const old=fs.readFileSync(f,'utf8');
 fs.writeFileSync(f,old.replace(/app\.js\?v=\w+/,'app.js?v=ffffffffff'));
 let reloaded=false;p.on('framenavigated',()=>reloaded=true);
-for(let k=0;k<4&&!reloaded;k++){await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await p.waitForTimeout(2500);}
+for(let k=0;k<4&&!reloaded;k++){try{await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))}catch(e){reloaded=true}await p.waitForTimeout(2500);}
 console.log('update banner/reload:',reloaded);
 fs.writeFileSync(f,old);
 // 4. artifact-style copy (no .glb, no worker)

@@ -5,7 +5,7 @@ let seed = SEED * 9973; const rnd = () => (seed = (seed * 16807) % 2147483647) /
 
 function run(log) {
   let now = 0; const S = R.fresh(0);
-  const ev = []; let freeTaps = 0, waited = 0, taps = 0, burned = 0, orders = 0, burnE = 0;
+  const ev = []; let decorE = 0, spots = 0, freeTaps = 0, waited = 0, taps = 0, burned = 0, orders = 0, burnE = 0;
   const empties = () => S.board.map((c, i) => c ? -1 : i).filter(i => i >= 0);
   const fillOrders = () => { while (S.orders.length < 4) S.orders.push(R.newOrder(S, rnd)); };
   const placeGifts = () => { while (S.gifts.length && empties().length) { const i = empties()[0]; S.board[i] = S.gifts.shift(); } };
@@ -37,6 +37,10 @@ function run(log) {
       if (S.roost.length < slots) { S.roost.push(d); S.board[di] = null; ev.push([now, `roost ${d.k} t${d.t}`]); continue; }
       const w = S.roost.reduce((m, x, i) => x.t < S.roost[m].t ? i : m, 0);
       if (S.roost.length && S.roost[w].t < d.t) { S.board[di] = S.roost[w]; S.roost[w] = d; ev.push([now, `roost ${d.k} t${d.t}`]); continue; } }
+    // decorate rooms when no building is affordable (bot keeps a reserve for the next building)
+    { const next = R.PLOTS.filter(p => S.plots[p.id] < 3 && !(p.need && S.lvl < p.need)).map(p => p.cost[S.plots[p.id]]).sort((a, b) => a - b)[0] ?? 0;
+      const opts = R.ROOMS.filter(r => R.roomOpen(S, r)).flatMap(r => r.spots.filter(s => S.rooms?.[r.id]?.[s] == null).map(s => [r, s, R.spotCost(r, s)])).sort((a, b) => a[2] - b[2]);
+      if (opts.length && S.coins - opts[0][2] >= next * 0.6) { const [r, s] = opts[0]; const res = R.buySpot(S, r, s, 0); decorE += res.energy; spots++; if (res.roomDone) ev.push([now, 'room ' + r.id]); continue; } }
     // collect
     const ci = S.board.findIndex(c => c && !c.s && R.CH[c?.k]?.collect && (c.t >= 2 || c.k === 'bolt' && S.energy < 5 || empties().length < 4));
     if (ci >= 0) { const c = S.board[ci]; const v = R.CH[c.k].val[c.t]; if (c.k === 'coin') S.coins += v; else if (c.k === 'gem') S.gems += v; else S.energy += v; S.board[ci] = null; continue; }
@@ -65,7 +69,7 @@ function run(log) {
     const d = R.genDrop(g[0], rnd, S); S.energy--; taps++;
     S.board[empties().sort((a, b) => Math.abs(a - g[1]) - Math.abs(b - g[1]))[0]] = d;
   }
-  return { S, ev, waited, taps, burned, orders, burnE, freeTaps };
+  return { S, ev, waited, taps, burned, orders, burnE, freeTaps, decorE, spots };
 }
 
 const r = run();
@@ -74,6 +78,7 @@ const L1 = R.PLOTS.map(p => r.ev.find(e => e[1] === `${p.id} L1`)).filter(Boolea
 console.log(`Sim: ${HOURS} h of play, one action per ${ACT}s, seed ${SEED}`);
 console.log(`Level ${r.S.lvl}, coins left ${r.S.coins}, gems ${r.S.gems}, orders ${r.orders}, taps ${r.taps}, burned ${r.burned} (+${r.burnE} energy)`);
 console.log(`Dragons in the roost: ${r.S.roost.map(d => d.k + ' t' + d.t).join(', ') || 'none'}; free taps by ember dragons ${r.freeTaps}`);
+console.log(`Decorating: ${r.spots} spots bought, +${r.decorE} energy`);
 console.log(`Waiting for energy: ${fmt(r.waited)} (${Math.round(100 * r.waited / (HOURS * 3600))}% of the time)`);
 console.log('Town:', R.PLOTS.map(p => `${p.id} ${r.S.plots[p.id]}`).join(', '));
-console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
+console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost|room/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
