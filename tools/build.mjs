@@ -16,8 +16,10 @@ for(const f of fs.readdirSync(R('art/icons')).sort()){
 }
 const iconsJs='window.ICONS='+JSON.stringify(icons)+';\n';
 const h=s=>crypto.createHash('sha1').update(s).digest('hex').slice(0,10);
-const hash=h(main+rules+iconsJs+VERSION+fs.readFileSync(R('src/index.html'),'utf8'));
-const ver=src=>MODS.reduce((t,m)=>t.split("from './"+m+"'").join("from './"+m+"?v="+hash+"'"),src);
+// each model gets its own ?v= so phones and the Pages CDN never serve an old copy after an update
+const GLBV=Object.fromEntries(['town','extra','interior'].map(f=>[f,h(fs.readFileSync(R('art/'+f+'.glb')))]));
+const hash=h(main+rules+iconsJs+VERSION+JSON.stringify(GLBV)+fs.readFileSync(R('src/index.html'),'utf8'));
+const ver=src=>Object.keys(GLBV).reduce((t,f)=>t.split("'assets/"+f+".glb'").join("'assets/"+f+".glb?v="+GLBV[f]+"'"),MODS.reduce((t,m)=>t.split("from './"+m+"'").join("from './"+m+"?v="+hash+"'"),src));
 fs.writeFileSync(D('app.js'),ver(main));for(const m of MODS)fs.writeFileSync(D(m),ver(mods[m]));
 fs.writeFileSync(D('icons.js'),iconsJs);
 let html=fs.readFileSync(R('src/index.html'),'utf8').replace('__APP__','app.js?v='+hash).replace('src="icons.js"','src="icons.js?v='+hash+'"');
@@ -42,12 +44,12 @@ await sharp(R('art/app-icon.png')).resize(512,512).png().toFile(D('icon-512.png'
 fs.writeFileSync(D('manifest.json'),JSON.stringify({name:'Hearthcove',short_name:'Hearthcove',start_url:'./',scope:'./',display:'standalone',orientation:'any',background_color:'#5fb8f5',theme_color:'#5fb8f5',
   icons:[{src:'icon-180.png',sizes:'180x180',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]},null,1));
 // service worker: offline play on the home-screen app
-const pre=['./','index.html','app.js?v='+hash,...MODS.map(m=>m+'?v='+hash),'icons.js?v='+hash,'manifest.json','icon-180.png','icon-512.png','assets/town.glb','assets/extra.glb','assets/interior.glb',
+const pre=['./','index.html','app.js?v='+hash,...MODS.map(m=>m+'?v='+hash),'icons.js?v='+hash,'manifest.json','icon-180.png','icon-512.png',...Object.keys(GLBV).map(f=>'assets/'+f+'.glb?v='+GLBV[f]),
   'lib/three.module.min.js','lib/three.core.min.js','lib/addons/loaders/GLTFLoader.js','lib/addons/utils/BufferGeometryUtils.js',
   ...fs.readdirSync(D('fonts')).map(f=>'fonts/'+f)];
 fs.writeFileSync(D('sw.js'),`// Hearthcove ${VERSION}
 const C='hearthcove-${hash}',PRE=${JSON.stringify(pre)};
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()))});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
