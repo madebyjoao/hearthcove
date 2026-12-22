@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const S=256;
 const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
 r.setSize(S,S); r.setClearColor(0,0); r.outputColorSpace=THREE.SRGBColorSpace;
@@ -15,7 +16,7 @@ const key=new THREE.DirectionalLight(0xffffff,2.4); key.position.set(3,6,5); sce
 const rim=new THREE.DirectionalLight(0xbfe0ff,1.2); rim.position.set(-5,3,-4); scene.add(rim);
 const cam=new THREE.PerspectiveCamera(24,1,0.01,100);
 const g=await new GLTFLoader().loadAsync('/items.glb');
-const g2=await new GLTFLoader().loadAsync('/town.glb');const g3=await new GLTFLoader().loadAsync('/food.glb');const g4=await new GLTFLoader().loadAsync('/props.glb');const g5=await new GLTFLoader().loadAsync('/dragons.glb');g.animations.push(...g5.animations);[...g5.scene.children].forEach(c=>g.scene.add(c));[...g4.scene.children].forEach(c=>g.scene.add(c));[...g3.scene.children].forEach(c=>g.scene.add(c));
+const g2=await new GLTFLoader().loadAsync('/town.glb');const g3=await new GLTFLoader().loadAsync('/food.glb');const g4=await new GLTFLoader().loadAsync('/props.glb');const g5=await new GLTFLoader().loadAsync('/dragons.glb');const g6=await new GLTFLoader().loadAsync('/roads.glb');[...g6.scene.children].forEach(c=>g.scene.add(c));g.animations.push(...g5.animations);[...g5.scene.children].forEach(c=>g.scene.add(c));[...g4.scene.children].forEach(c=>g.scene.add(c));[...g3.scene.children].forEach(c=>g.scene.add(c));
 [...g2.scene.children].forEach(c=>g.scene.add(c));
 window.names=g.scene.children.map(c=>c.name);
 window.anims=g.animations.map(a=>a.name);
@@ -66,6 +67,7 @@ function hueTex(o,hue){if(hue==null)return;o.traverse(m=>{if(!m.isMesh)return;co
 window.shotObj=(kind,b,opt={})=>{
   let o;
   if(kind==='coins')o=coinObj(b);
+  if(kind==='bars')o=barsObj(b);
   if(kind==='chestcoins'){o=new THREE.Group();const c=SU.clone(g.scene.getObjectByName('chest_gold'));o.add(c);c.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(c);const w=(bx.max.x-bx.min.x);const pile=coinObj(3);pile.scale.setScalar(w*.42);pile.position.set((bx.max.x+bx.min.x)/2,bx.max.y-w*.04,(bx.max.z+bx.min.z)/2);o.add(pile)}
   else 
   if(o);else if(kind==='egg')o=eggMesh(b,false);else if(kind==='crack')o=eggMesh(b,true);
@@ -80,9 +82,9 @@ window.shotObj=(kind,b,opt={})=>{
 };
 
 // gold coins built in code: rim, face and a raised anchor-star emblem
-const goldM=new THREE.MeshStandardMaterial({color:0xf7bf33,metalness:.2,roughness:.35});
-const goldL=new THREE.MeshStandardMaterial({color:0xffe27a,metalness:.15,roughness:.3});
-const goldD=new THREE.MeshStandardMaterial({color:0xd8901a,metalness:.2,roughness:.4});
+const goldM=new THREE.MeshStandardMaterial({color:0xffc23a,metalness:1,roughness:.3});
+const goldL=new THREE.MeshStandardMaterial({color:0xffd760,metalness:1,roughness:.2});
+const goldD=new THREE.MeshStandardMaterial({color:0xe39a1c,metalness:1,roughness:.35});
 function starShape(R,r,n=5){const s=new THREE.Shape();for(let i=0;i<=n*2;i++){const a=i/(n*2)*Math.PI*2+Math.PI/2,rr=i%2?r:R;const x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?s.lineTo(x,y):s.moveTo(x,y)}return s}
 function coin(){const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.12,48),goldM);g.add(body);
@@ -90,6 +92,12 @@ function coin(){const g=new THREE.Group();
     const st=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.26,.11),{depth:.03,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:1}),goldL);st.rotation.x=-sy*Math.PI/2;st.position.y=sy*.06;g.add(st)}
   return g}
 function coinStack(n,x=0,z=0,y0=0){const g=new THREE.Group();for(let i=0;i<n;i++){const c=coin();c.position.set(x+(Math.sin(i*2.3)*.03),y0+.06+i*.125,z+Math.cos(i*1.7)*.03);c.rotation.y=i*.7;g.add(c)}return g}
+
+const pm=new THREE.PMREMGenerator(r);const ENV=pm.fromScene(new RoomEnvironment(),0.04).texture;[goldM,goldL,goldD].forEach(m=>{m.envMap=ENV;m.envMapIntensity=1.1});
+function ingot(){const g=new THREE.Group();const geo=new THREE.CylinderGeometry(.5,.62,.32,4,1);geo.rotateY(Math.PI/4);geo.scale(1.45,1,.75);const m=new THREE.Mesh(geo,goldM);m.position.y=.16;g.add(m);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(.5,.02,.18),goldL);top.position.y=.33;g.add(top);return g}
+window.barsObj=n=>{const g=new THREE.Group();if(n===1){const b=ingot();b.rotation.y=.3;g.add(b)}else{
+  [[-.38,0,0],[.38,0,0],[-.38,0,.6],[.38,0,.6],[0,.33,.3],[0,.33,-.3]].slice(0,n).forEach(([x,y,z],i)=>{const b=ingot();b.position.set(x,y,z);b.rotation.y=i>3?Math.PI/2:0;g.add(b)})}return g};
 window.coinObj=t=>{const g=new THREE.Group();
   if(t===0){const c=coin();c.rotation.x=Math.PI/2-0.25;c.rotation.z=.15;g.add(c)}
   if(t===1){g.add(coinStack(2,-.25,.1));const c=coin();c.rotation.x=Math.PI/2-0.3;c.position.set(.28,.45,0);c.rotation.z=-.2;g.add(c)}
