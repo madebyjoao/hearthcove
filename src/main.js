@@ -740,11 +740,12 @@ async function startTown(){
   });
   function setWalking(w,on){if(!w.walk||!w.idle)return;w.walk.weight=on?1:0;w.idle.weight=on?0:1}
   function nextHex(w){
-    const [q,r]=kq(w.to),ls=[...(links.get(w.to)||[])];
-    const opts=ls.map(i=>key(q+DIRS[i][0],r+DIRS[i][1])).filter(k=>k!==w.prev||ls.length===1);
-    const n=opts[Math.floor(Math.random()*opts.length)]||w.prev||w.to;
-    if(plotKeys.has(n)){w.wait=2+Math.random()*4;w.face=hx(...kq(n));setWalking(w,false);w.prev=n;return}
-    w.prev=w.to;w.from=w.to;w.to=n;w.t=0;
+    const [q,r]=kq(w.to),ns=[...(links.get(w.to)||[])].map(i=>key(q+DIRS[i][0],r+DIRS[i][1]));
+    const roadN=ns.filter(k=>!plotKeys.has(k)),plotN=ns.filter(k=>plotKeys.has(k));
+    if(plotN.length&&!w.visited&&Math.random()<.4){w.visited=true;w.wait=2+Math.random()*4;w.face=hx(...kq(plotN[0]));setWalking(w,false);return}
+    w.visited=false;let opts=roadN.filter(k=>k!==w.prev);if(!opts.length)opts=roadN;
+    if(!opts.length){w.wait=3;setWalking(w,false);return}
+    const n=opts[Math.floor(Math.random()*opts.length)];w.prev=w.to;w.from=w.to;w.to=n;w.t=0;
   }
   function stepWalkers(dt){
     for(const w of walkers){
