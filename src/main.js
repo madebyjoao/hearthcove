@@ -5,7 +5,7 @@ import {LOOK,STYLE_NAMES} from './rooms.js';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.5.1';
+const VERSION='0.5.2';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 const {CH,GEN,PLOTS,COLS,ROWS}=R;
@@ -621,6 +621,7 @@ async function startTown(){
   wrap.addEventListener('wheel',e=>{e.preventDefault();if(inside)return;const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*1.1,goal.dist*(1+e.deltaY*.001)))},{passive:false});
   const ray=new THREE.Raycaster();
   function pick(x,y){const r=wrap.getBoundingClientRect();ray.setFromCamera({x:(x-r.left)/r.width*2-1,y:-(y-r.top)/r.height*2+1},cam);
+    const wh=ray.intersectObjects(walkPick,false)[0];if(wh){talk(wh.object.userData.walker);return}
     const h=ray.intersectObjects(pickables,false)[0];if(h&&h.object.userData.plot)openPlot(h.object.userData.plot);else closeSheet()}
 
   // markers
@@ -718,6 +719,95 @@ async function startTown(){
     });
   }
   dragons();
+  // ---------- town life: villagers on the roads, gulls, a sailing boat, smoke, turning sails, jumping fish ----------
+  const HIDE=['1H','2H','Shield','Knife','Throwable','Crossbow','Spellbook','Wand','Staff','Axe'];
+  const clipFor=(o,name)=>clips.filter(a=>a.name===name).find(a=>o.getObjectByName(a.tracks[0].name.split('.')[0]));
+  const LINES=['Lovely day for fishing!','The inn smells of stew again.','Have you seen the dragons? Wonderful!','The keep on the hill looks spooky.','I heard the market has fresh apples.','Mind the gulls, they steal biscuits!','Happy winter festival!','The storm took my roof, but look at it now.','Mirel says the stars are restless.','My feet are tired from all this walking.'];
+  const VILLAGERS=[['chr_w_Barbarian','Bram'],['chr_w_Knight','Sir Aldo'],['chr_w_Mage','Mirel'],['chr_w_Rogue_Hooded','Fen'],['chr_w_Rogue','Wren'],['chr_w_Barbarian','Tobin'],['chr_w_Rogue','Ivy']];
+  const roadList=[...road].filter(k=>k!=='0,0');
+  const plotKeys=new Set(PLOTS.map(p=>key(p.q,p.r)));
+  const walkers=[],walkPick=[];
+  const kq=k=>k.split(',').map(Number);
+  VILLAGERS.forEach(([m,name],i)=>{
+    if(!lib[m])return;const o=cloneSkinned(lib[m]);
+    o.traverse(c=>{if(c.isMesh){c.castShadow=true;if(HIDE.some(h=>c.name.includes(h)))c.visible=false;if(c.visible){c.userData.walker=name;walkPick.push(c)}}});
+    o.scale.setScalar(.46);world.add(o);
+    const mx=new THREE.AnimationMixer(o);const wc=clipFor(o,'Walking_A'),ic=clipFor(o,'Idle'),cc=clipFor(o,'Cheer');
+    const walk=wc&&mx.clipAction(wc),idle=ic&&mx.clipAction(ic),cheer=cc&&mx.clipAction(cc);walk&&walk.play();idle&&(idle.play(),idle.weight=0);
+    const start=roadList[(i*7+3)%roadList.length];
+    const w={o,mx,walk,idle,cheer,name,from:start,to:start,prev:null,t:1,wait:Math.random()*2,spd:.55+Math.random()*.15,side:(i%2?.28:-.28)};
+    o.position.copy(hx(...kq(start)));walkers.push(w);
+  });
+  function setWalking(w,on){if(!w.walk||!w.idle)return;w.walk.weight=on?1:0;w.idle.weight=on?0:1}
+  function nextHex(w){
+    const [q,r]=kq(w.to),ls=[...(links.get(w.to)||[])];
+    const opts=ls.map(i=>key(q+DIRS[i][0],r+DIRS[i][1])).filter(k=>k!==w.prev||ls.length===1);
+    const n=opts[Math.floor(Math.random()*opts.length)]||w.prev||w.to;
+    if(plotKeys.has(n)){w.wait=2+Math.random()*4;w.face=hx(...kq(n));setWalking(w,false);w.prev=n;return}
+    w.prev=w.to;w.from=w.to;w.to=n;w.t=0;
+  }
+  function stepWalkers(dt){
+    for(const w of walkers){
+      w.mx.update(dt);
+      if(w.wait>0){w.wait-=dt;if(w.face){const p=w.o.position;w.o.rotation.y=Math.atan2(w.face.x-p.x,w.face.z-p.z)}if(w.wait<=0){w.face=null;setWalking(w,true)}continue}
+      if(w.t>=1){nextHex(w);if(w.wait>0)continue}
+      const a=hx(...kq(w.from)),b=hx(...kq(w.to)),len=Math.max(.01,a.distanceTo(b));
+      w.t=Math.min(1,w.t+w.spd*dt/len);
+      const d=b.clone().sub(a).normalize(),side=new THREE.Vector3(-d.z,0,d.x).multiplyScalar(w.side);
+      w.o.position.copy(a.lerp(b,w.t)).add(side);w.o.rotation.y=Math.atan2(d.x,d.z);
+    }
+  }
+  function talk(name){const w=walkers.find(x=>x.name===name);if(w){w.wait=3;setWalking(w,false);w.face=new THREE.Vector3(cam.position.x,0,cam.position.z);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>w.cheer&&(w.cheer.weight=0),1400)}}
+    toast(`<div class="t tt">${name}</div><div class="s tt">${LINES[Math.floor(Math.random()*LINES.length)]}</div>`,2200)}
+  // gulls circling over the island
+  const gullM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),tipM=new THREE.MeshStandardMaterial({color:0x4a4f5a,roughness:.8}),beakM=new THREE.MeshStandardMaterial({color:0xffb43a});
+  function gull(){
+    const g=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),gullM);body.scale.set(1,.8,2.2);g.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.085,8,6),gullM);head.position.set(0,.06,.26);g.add(head);
+    const beak=new THREE.Mesh(new THREE.ConeGeometry(.03,.1,6),beakM);beak.rotation.x=Math.PI/2;beak.position.set(0,.05,.37);g.add(beak);
+    const wings=[];for(const s of [-1,1]){const piv=new THREE.Group();piv.position.set(s*.08,.03,0);const wg=new THREE.Mesh(new THREE.BoxGeometry(.3,.02,.17),gullM);wg.position.x=s*.15;piv.add(wg);
+      const op=new THREE.Group();op.position.x=s*.3;op.rotation.z=-s*.55;piv.add(op);
+      const ow=new THREE.Mesh(new THREE.BoxGeometry(.26,.02,.12),gullM);ow.position.x=s*.13;op.add(ow);
+      const tip=new THREE.Mesh(new THREE.BoxGeometry(.1,.021,.09),tipM);tip.position.x=s*.3;op.add(tip);g.add(piv);wings.push([piv,s])}
+    g.scale.setScalar(.75);world.add(g);return {g,wings};
+  }
+  const gulls=[...Array(9)].map((_,i)=>({...gull(),c:[[-2,3],[6,-4],[-8,8]][i%3],r:4+i%3*2.2+Math.random(),h:3.6+Math.random()*1.8,sp:(.25+Math.random()*.15)*(i%2?1:-1),ph:Math.random()*6.3,fl:Math.random()*6}));
+  function stepGulls(t){for(const b of gulls){const a=t*b.sp+b.ph;const x=b.c[0]+Math.cos(a)*b.r,z=b.c[1]+Math.sin(a)*b.r*.8;
+    b.g.position.set(x,b.h+Math.sin(t*.7+b.ph)*.4,z);b.g.rotation.set(0,-a+(b.sp>0?0:Math.PI),(b.sp>0?-1:1)*.25);
+    const flap=Math.sin(t*.9+b.fl)>-.3?.25+Math.sin(t*8+b.fl)*.45:.3;b.wings.forEach(([p,s])=>p.rotation.z=s*flap)}}
+  // the third boat sails round the island
+  const sailer=boats[2];
+  // chimney smoke from lived-in buildings
+  const smokeM=new THREE.MeshStandardMaterial({color:0xe9e4dc,roughness:1,transparent:true,depthWrite:false});
+  const puffsS=[];let smokeT=0;
+  const SMOKE=['tavern','home1','home2','home3','forge','mill','windmill'];
+  function stepSmoke(dt){
+    smokeT-=dt;if(smokeT<=0){smokeT=.45;
+      for(const id of SMOKE){const o=plotObj[id];if(!o||!(peek||S.plots[id]>0)||o.userData.grow!=null)continue;
+        if(!o.userData.top){const bb=new THREE.Box3().setFromObject(o);o.userData.top=new THREE.Vector3((bb.min.x+bb.max.x)/2+.25,bb.max.y-.1,(bb.min.z+bb.max.z)/2)}
+        if(Math.random()<.55){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.13,0),smokeM.clone());m.position.copy(o.userData.top);m.userData.t=0;world.add(m);puffsS.push(m)}}}
+    for(let i=puffsS.length-1;i>=0;i--){const m=puffsS[i];m.userData.t+=dt;const t=m.userData.t;m.position.y+=dt*.55;m.position.x+=dt*.18;m.scale.setScalar(1+t*1.6);m.material.opacity=Math.max(0,.7-t*.24);if(t>2.9){world.remove(m);puffsS.splice(i,1)}}
+  }
+  // windmill sails
+  const fan=()=>{const o=plotObj.windmill;let f=null;o&&o.traverse(c=>{if(!f&&/fan/.test(c.name))f=c});return f};
+  // fish that jump out of the water now and then
+  const fishM=new THREE.MeshStandardMaterial({color:0x5fa8d8,roughness:.4,metalness:.2});
+  const fishG=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),fishM);b.scale.set(.6,.9,2);fishG.add(b);const tl=new THREE.Mesh(new THREE.ConeGeometry(.1,.18,4),fishM);tl.rotation.x=-Math.PI/2;tl.position.z=-.3;fishG.add(tl)}
+  fishG.visible=false;world.add(fishG);
+  const ringM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.15,.22,24),ringM);ring.rotation.x=-Math.PI/2;ring.visible=false;world.add(ring);
+  let fish={t:-3,x:0,z:0,a:0};
+  function stepFish(dt){
+    fish.t+=dt;if(fish.t>1.1&&fish.t<1.12){ring.position.set(fish.x+Math.sin(fish.a)*.9,-.17,fish.z+Math.cos(fish.a)*.9);ring.visible=true;ring.userData.t=0}
+    if(ring.visible){ring.userData.t+=dt;ring.scale.setScalar(1+ring.userData.t*4);ringM.opacity=Math.max(0,.8-ring.userData.t);if(ring.userData.t>.9)ring.visible=false}
+    if(fish.t>4+Math.random()*.02){const a=Math.random()*6.283,r=13+Math.random()*3;fish={t:0,x:Math.cos(a)*r,z:Math.sin(a)*r*.92,a:Math.random()*6.283}}
+    const k=fish.t;fishG.visible=k>=0&&k<=1.1;if(fishG.visible){const s=k/1.1;fishG.position.set(fish.x+Math.sin(fish.a)*(s-.5)*1.8,-.2+Math.sin(s*Math.PI)*1.1,fish.z+Math.cos(fish.a)*(s-.5)*1.8);fishG.rotation.set(-(s-.5)*2.4,fish.a,0)}
+  }
+  function stepLife(dt,t){
+    stepWalkers(dt);stepGulls(t);stepSmoke(dt);stepFish(dt);
+    const a=t*.045;sailer.position.set(Math.cos(a)*17,-.12+Math.sin(t*1.3)*.05,Math.sin(a)*15+1);sailer.rotation.y=-a;sailer.rotation.z=Math.sin(t*1.1)*.06;
+    const f=fan();if(f)f.rotation.z+=dt*1.2;
+  }
   // ---------- interiors: decorate rooms inside buildings ----------
   const rScene=new THREE.Scene();rScene.background=new THREE.Color(0x3b2c24);
   const rCam=new THREE.PerspectiveCamera(38,1,.5,200);
@@ -947,7 +1037,8 @@ async function startTown(){
     for(const k of ['tx','tz','dist'])rig[k]+=(goal[k]-rig[k])*Math.min(1,dt*6);
     applyCam();
     sun.position.set(rig.tx+10,18,rig.tz+8);sun.target.position.set(rig.tx,0,rig.tz);
-    boats.forEach((b,i)=>{b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05});
+    boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
+    stepLife(dt,t);
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
     const back=g=>{const c=1.9;return 1+(c+1)*Math.pow(g-1,3)+c*Math.pow(g-1,2)};
@@ -957,7 +1048,7 @@ async function startTown(){
     RD.render(scene,cam);placeMarks();
   }
   frame();
-  town={inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],puffs:puffsS.length,fan:!!fan()}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town={RD,scene,cam,rig,goal};
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
 }

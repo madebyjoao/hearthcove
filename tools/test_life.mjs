@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const [n,w,h]=process.argv[2]==='land'?['land',844,390]:['port',390,844];
+const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:2});
+const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.goto('http://localhost:8770/'+(process.env.COPY||'play')+'/index.html');
+await p.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:180000});
+await p.evaluate(()=>document.getElementById('restoreAll').click());
+await p.waitForTimeout(4000);await p.screenshot({path:`/tmp/life_${n}_a.png`});
+await p.waitForTimeout(5000);await p.screenshot({path:`/tmp/life_${n}_b.png`});
+const pos=await p.evaluate(()=>__hc.town().life&&__hc.town().life());console.log('life',JSON.stringify(pos));
+console.log(n,'errors',errs.slice(0,8));await b.close();
