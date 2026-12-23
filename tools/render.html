@@ -82,26 +82,26 @@ window.shotObj=(kind,b,opt={})=>{
 };
 
 // gold coins built in code: rim, face and a raised anchor-star emblem
-const goldM=new THREE.MeshStandardMaterial({color:0xffc23a,metalness:1,roughness:.3});
-const goldL=new THREE.MeshStandardMaterial({color:0xffd760,metalness:1,roughness:.2});
-const goldD=new THREE.MeshStandardMaterial({color:0xe39a1c,metalness:1,roughness:.35});
+// matte like the KayKit pieces: metal reflections gave every coin its own colour
+const flat=(c,e=.16)=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:0,emissive:c,emissiveIntensity:e});
+const goldM=flat(0xf7980a,.2),goldF=flat(0xf28a06,.16),goldL=flat(0xffc93c,.35),goldD=flat(0xb85a06);
 function starShape(R,r,n=5){const s=new THREE.Shape();for(let i=0;i<=n*2;i++){const a=i/(n*2)*Math.PI*2+Math.PI/2,rr=i%2?r:R;const x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?s.lineTo(x,y):s.moveTo(x,y)}return s}
 function coin(){const g=new THREE.Group();
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.12,48),goldM);g.add(body);
-  for(const sy of [1,-1]){const rim=new THREE.Mesh(new THREE.TorusGeometry(.44,.035,8,48),goldD);rim.rotation.x=Math.PI/2;rim.position.y=sy*.06;g.add(rim);
-    const st=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.26,.11),{depth:.03,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:1}),goldL);st.rotation.x=-sy*Math.PI/2;st.position.y=sy*.06;g.add(st)}
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.11,40),goldD));
+  for(const sy of [1,-1]){const rim=new THREE.Mesh(new THREE.TorusGeometry(.445,.055,10,44),goldM);rim.rotation.x=Math.PI/2;rim.position.y=sy*.05;g.add(rim);
+    const face=new THREE.Mesh(new THREE.CylinderGeometry(.41,.41,.02,40),goldF);face.position.y=sy*.055;g.add(face);
+    const st=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.29,.13),{depth:.03,bevelEnabled:true,bevelSize:.014,bevelThickness:.014,bevelSegments:1}),goldL);st.rotation.x=-sy*Math.PI/2;st.position.y=sy*.06;g.add(st)}
   return g}
 function coinStack(n,x=0,z=0,y0=0){const g=new THREE.Group();for(let i=0;i<n;i++){const c=coin();c.position.set(x+(Math.sin(i*2.3)*.03),y0+.06+i*.125,z+Math.cos(i*1.7)*.03);c.rotation.y=i*.7;g.add(c)}return g}
 
-const pm=new THREE.PMREMGenerator(r);const ENV=pm.fromScene(new RoomEnvironment(),0.04).texture;[goldM,goldL,goldD].forEach(m=>{m.envMap=ENV;m.envMapIntensity=1.1});
 function ingot(){const g=new THREE.Group();const geo=new THREE.CylinderGeometry(.5,.62,.32,4,1);geo.rotateY(Math.PI/4);geo.scale(1.45,1,.75);const m=new THREE.Mesh(geo,goldM);m.position.y=.16;g.add(m);
-  const top=new THREE.Mesh(new THREE.BoxGeometry(.5,.02,.18),goldL);top.position.y=.33;g.add(top);return g}
+  const top=new THREE.Mesh(new THREE.BoxGeometry(.52,.03,.2),goldL);top.position.y=.33;g.add(top);return g}
 window.barsObj=n=>{const g=new THREE.Group();if(n===1){const b=ingot();b.rotation.y=.3;g.add(b)}else{
   [[-.38,0,0],[.38,0,0],[-.38,0,.6],[.38,0,.6],[0,.33,.3],[0,.33,-.3]].slice(0,n).forEach(([x,y,z],i)=>{const b=ingot();b.position.set(x,y,z);b.rotation.y=i>3?Math.PI/2:0;g.add(b)})}return g};
 window.coinObj=t=>{const g=new THREE.Group();
   if(t===0){const c=coin();c.rotation.x=Math.PI/2-0.25;c.rotation.z=.15;g.add(c)}
   if(t===1){g.add(coinStack(2,-.25,.1));const c=coin();c.rotation.x=Math.PI/2-0.3;c.position.set(.28,.45,0);c.rotation.z=-.2;g.add(c)}
-  if(t===2){g.add(coinStack(5,-.3,0));g.add(coinStack(3,.35,.15));const c=coin();c.rotation.x=Math.PI/2-0.35;c.position.set(.05,.5,.45);g.add(c)}
+  if(t===2){g.add(coinStack(5,-.3,0));g.add(coinStack(3,.35,.15));const c=coin();c.rotation.x=Math.PI/2-0.35;c.position.set(.08,.5,.78);g.add(c)}
   if(t===3){g.add(coinStack(7,-.45,-.1));g.add(coinStack(5,.2,-.3));g.add(coinStack(3,.55,.3));g.add(coinStack(2,-.15,.45));
     for(let i=0;i<5;i++){const c=coin();c.position.set(-.6+i*.32,.06,.85-((i*7)%3)*.12);c.rotation.set(.3*(i%2),i,.2);g.add(c)}}
   return g};

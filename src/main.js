@@ -8,7 +8,7 @@ import {grandPieces} from './grand.js';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.10.1';
+const VERSION='0.10.2';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -132,7 +132,7 @@ function showInfo(c){
   $('infIc').src=icon(c);$('infIc').style.visibility='';
   if(c.g){const l=c.l||1,dr=R.GEN_DROP[l];
     const odds=dr.map((p,t)=>p?`${CH[c.g].names[t]} ${Math.round(p*100)}%`:'').filter(Boolean).join(', ');
-    $('infTx').innerHTML=`<b>${nameOf(c)}</b>Tap: 1 energy. Makes ${odds}.${l<R.GEN_MAX?` Merge two to level ${ROMAN[l+1]}.`:' Top level!'}<div class="ch">${chainRow(c.g,-1)}</div>`;return}
+    $('infTx').innerHTML=`<b>${nameOf(c)}</b>Tap: 1 energy. Makes ${odds}.${l>=R.GEN_MAX?' Top level!':S.board.some(b=>b&&b.g===c.g&&(b.l||1)===R.GEN_MAX)?` Drop it on your level III for a ${CH[R.SPARE.k].names[R.SPARE.t].toLowerCase()}!`:` Merge two to level ${ROMAN[l+1]}.`}<div class="ch">${chainRow(c.g,-1)}</div>`;return}
   const ch=CH[c.k];
   if(ch.dragon&&!c.s){const pw=R.DRAGON_POWER[c.t],sk=R.DRAGON[c.k];
     const can=c.t>=2&&S.plots.roost>0;
@@ -195,6 +195,10 @@ function move(a,b){
     const l=(A.l||1)+1;S.board[a]=null;S.board[b]={g:A.g,l};drawItem(a);drawItem(b,'pop');
     const p=cellCenter(b);burst(p.x,p.y,cs*1.6);toast(`<img src="${I[GEN[A.g].img]}" alt=""><div class="t tt">${GEN[A.g].n} ${ROMAN[l]}!</div><div class="s tt">Makes better items now</div>`,1600);
     select(b);after();return;
+  }
+  if(k==='spare'){ // the level III one stays where you dropped, the other turns into treasure
+    const g=A.g,c={...R.SPARE};S.board[b]={g,l:R.GEN_MAX};S.board[a]=c;drawItem(b,'pop');drawItem(a,'pop');const p=cellCenter(a);burst(p.x,p.y,cs*1.5);
+    toast(`<img src="${icon(c)}" alt=""><div class="t tt">Spare ${GEN[g].n.toLowerCase()} opened!</div><div class="s tt">${CH[c.k].names[c.t]} inside</div>`,1800);discover(c.k,c.t,false);select(a);after();return;
   }
   if(k!=='swap'){drawItem(a);shake(b);return}
   S.board[b]=A;S.board[a]=B||null;drawItem(a);drawItem(b);select(b);after();
