@@ -18,6 +18,10 @@ for n in weaponrack target bucket_arrows sack barrel wheelbarrow crate_A_big cra
 for n in Wood_Log_A Wood_Log_Stack Wood_Planks_Stack_Small Wood_Planks_Stack_Medium Wood_Plank_A Pallet_Wood_Covered_A Pallet_Wood; do A="$A r_$n=$(f $K/resource-bits-1.0 $n)"; done
 for n in desk desk_decorated cabinet_small_decorated shelf_B_small_decorated chair_desk_A shelf_A_small; do A="$A f_$n=$(f $K/furniture-bits-1.0 $n)"; done
 for n in kitchencounter_straight_A kitchencounter_straight_A_decorated kitchencounter_straight_B food_ingredient_bun; do A="$A k_$n=$(f $RB $n)"; done
+# temple, roost, tower and keep
+for n in pillar pillar_decorated chest_gold table_long_tablecloth_decorated_A table_long_decorated_C keyring_hanging; do A="$A d_$n=$(f $D $n)"; done
+for n in Gold_Bars_Stack_Large Gold_Bars_Stack_Medium Silver_Bars_Stack_Medium Gems_Pile_Large Gems_Chest Gems_Sack Gold_Nuggets; do A="$A r_$n=$(f $K/resource-bits-1.0 $n)"; done
+for n in staff_C; do A="$A w_$n=$(f $K/fantasy-weapons-bits-1.0 $n)"; done
 C=assets/Character-Pack-Adventures/addons/kaykit_character_pack_adventures/Characters/gltf
 node tools/trimanim.mjs $C/Barbarian.glb /tmp/bram.glb Idle,Cheer >/dev/null
 node tools/trimanim.mjs $C/Rogue_Hooded.glb /tmp/fen.glb Idle,Cheer >/dev/null
