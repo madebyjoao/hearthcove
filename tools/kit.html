@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#9cd}</style>
+<script type="importmap">{"imports":{"three":"../dist/lib/three.module.min.js","three/addons/":"../dist/lib/addons/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const RD=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});RD.setSize(innerWidth,innerHeight);document.body.appendChild(RD.domElement);
+RD.shadowMap.enabled=true;RD.toneMapping=THREE.ACESFilmicToneMapping;RD.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cd3ee);
+scene.add(new THREE.HemisphereLight(0xffeccf,0x6b8fa0,1.4));const sun=new THREE.DirectionalLight(0xffe6c2,2.6);sun.position.set(8,14,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15});scene.add(sun);
+const cam=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,300);
+const g=await new GLTFLoader().loadAsync('../art/house.glb');const lib={};g.scene.children.forEach(c=>{lib[c.name]=c;c.position.set(0,0,0)});
+window.lib=lib;window.THREE=THREE;window.scene=scene;window.cam=cam;
+window.get=n=>{const o=lib[n].clone();o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});return o};
+window.shot=(px,py,pz,tx,ty,tz)=>{cam.position.set(px,py,pz);cam.lookAt(tx,ty,tz);RD.render(scene,cam);return RD.domElement.toDataURL('image/jpeg',.9)};
+const gr=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x6cbf4a}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;scene.add(gr);
+window.ready=true;
+</script></body></html>

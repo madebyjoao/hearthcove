@@ -4,7 +4,7 @@ const R=p=>path.join(process.cwd(),p), D=p=>R('dist/'+p);
 fs.rmSync(R('dist'),{recursive:true,force:true});
 for(const d of ['dist','dist/assets','dist/fonts','dist/lib/addons/loaders','dist/lib/addons/utils'])fs.mkdirSync(R(d),{recursive:true});
 const main=fs.readFileSync(R('src/main.js'),'utf8');
-const MODS=['rules.js','rooms.js'];const mods=Object.fromEntries(MODS.map(m=>[m,fs.readFileSync(R('src/'+m),'utf8')]));const rules=Object.values(mods).join('');
+const MODS=['rules.js','rooms.js','houses.js'];const mods=Object.fromEntries(MODS.map(m=>[m,fs.readFileSync(R('src/'+m),'utf8')]));const rules=Object.values(mods).join('');
 const VERSION=main.match(/const VERSION='([^']+)'/)[1];
 // icons -> one js file of webp data URIs
 const icons={};
@@ -17,7 +17,7 @@ for(const f of fs.readdirSync(R('art/icons')).sort()){
 const iconsJs='window.ICONS='+JSON.stringify(icons)+';\n';
 const h=s=>crypto.createHash('sha1').update(s).digest('hex').slice(0,10);
 // each model gets its own ?v= so phones and the Pages CDN never serve an old copy after an update
-const GLBV=Object.fromEntries(['town','extra','interior'].map(f=>[f,h(fs.readFileSync(R('art/'+f+'.glb')))]));
+const GLBV=Object.fromEntries(['town','extra','interior','house'].map(f=>[f,h(fs.readFileSync(R('art/'+f+'.glb')))]));
 const hash=h(main+rules+iconsJs+VERSION+JSON.stringify(GLBV)+fs.readFileSync(R('src/index.html'),'utf8'));
 const ver=src=>Object.keys(GLBV).reduce((t,f)=>t.split("'assets/"+f+".glb'").join("'assets/"+f+".glb?v="+GLBV[f]+"'"),MODS.reduce((t,m)=>t.split("from './"+m+"'").join("from './"+m+"?v="+hash+"'"),src));
 fs.writeFileSync(D('app.js'),ver(main));for(const m of MODS)fs.writeFileSync(D(m),ver(mods[m]));
@@ -28,7 +28,7 @@ fs.writeFileSync(D('index.html'),html);
 const glb=fs.readFileSync(R('art/town.glb'));
 fs.writeFileSync(D('assets/town.glb'),glb);
 fs.writeFileSync(D('assets/town.js'),'window.TOWN_GLB="'+glb.toString('base64')+'";\n');
-for(const [f,v] of [['interior','INTERIOR_GLB']]){const b=fs.readFileSync(R('art/'+f+'.glb'));fs.writeFileSync(D('assets/'+f+'.glb'),b);fs.writeFileSync(D('assets/'+f+'.js'),'window.'+v+'="'+b.toString('base64')+'";\n')}
+for(const [f,v] of [['interior','INTERIOR_GLB'],['house','HOUSE_GLB']]){const b=fs.readFileSync(R('art/'+f+'.glb'));fs.writeFileSync(D('assets/'+f+'.glb'),b);fs.writeFileSync(D('assets/'+f+'.js'),'window.'+v+'="'+b.toString('base64')+'";\n')}
 const ex=fs.readFileSync(R('art/extra.glb'));fs.writeFileSync(D('assets/extra.glb'),ex);
 fs.writeFileSync(D('assets/extra.js'),'window.EXTRA_GLB="'+ex.toString('base64')+'";\n');
 // three.js + fonts
