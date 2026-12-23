@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {buildHouse,HOUSES,makeStyler,mergeStatic} from '../src/houses.js';
+const RD=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});RD.setSize(innerWidth,innerHeight);document.body.appendChild(RD.domElement);RD.shadowMap.enabled=true;RD.toneMapping=THREE.NeutralToneMapping;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xaee0f5);scene.add(new THREE.HemisphereLight(0xffeccf,0x6b8fa0,1.45));const sun=new THREE.DirectionalLight(0xffe6c2,2.7);sun.position.set(14,18,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun);
+const gr=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshStandardMaterial({color:0x7cc94f}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;scene.add(gr);
+const cam=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,.1,400);
+Object.assign(window,{THREE,scene,cam,FBXLoader,GLTFExporter,mixers:[],load:n=>new FBXLoader().loadAsync('../assets/animals/'+n+'.fbx'),
+ house:async(id)=>{const g=await new GLTFLoader().loadAsync('../art/house.glb');const lib={};g.scene.children.forEach(c=>{lib[c.name]=c;c.position.set(0,0,0)});const h=mergeStatic(THREE,buildHouse(THREE,HOUSES[id],n=>lib[n]&&lib[n].clone(),3,makeStyler(THREE)));scene.add(h);return h},
+ shot:(a,b)=>{cam.position.set(...a);cam.lookAt(...b);RD.render(scene,cam);return RD.domElement.toDataURL('image/jpeg',.92)}});window.ready=1;
+</script>
