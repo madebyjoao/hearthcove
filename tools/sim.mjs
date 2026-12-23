@@ -1,5 +1,7 @@
 // Pacing sim: a bot plays Hearthcove's rules. node tools/sim.mjs [hours] [seconds per action] [seed]
 import * as R from '../src/rules.js';
+// DAYS=7 SESS=1 plays 1 h a day for 7 days (energy refills overnight); DAILY=1 uses daily gifts and tasks
+const DAYS = +(process.env.DAYS || 0), SESS = +(process.env.SESS || 1), DAILY = !!process.env.DAILY;
 const HOURS = +(process.argv[2] || 6), ACT = +(process.argv[3] || 2), SEED = +(process.argv[4] || 1);
 let seed = SEED * 9973; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -11,7 +13,13 @@ function run(log) {
   const placeGifts = () => { while (S.gifts.length && empties().length) { const i = empties()[0]; S.board[i] = S.gifts.shift(); } };
   const wanted = () => { const w = {}; S.orders.forEach(o => o.wants.forEach(x => { w[x.k + x.t] = 1; for (let t = 0; t < x.t; t++) w[x.k + t] = 1; })); return w; };
   fillOrders();
-  while (now < HOURS * 3600) {
+  const T0 = 9 * 3600; let day = 0, dailyE = 0, tasksDone = 0, chests = 0, played = 0, dayWait = [], w0 = 0;
+  const hit = (id, n, k, t) => { if (DAILY) R.dailyHit(S, id, n, k, t); };
+  const total = DAYS ? DAYS * SESS * 3600 : HOURS * 3600; let last = now = DAYS ? T0 : 0; S.eAt = S.tideAt = now * 1000;
+  while (played < total) {
+    played += now - last; if (DAYS && played >= (day + 1) * SESS * 3600) { dayWait.push(Math.round(100 * (waited - w0) / (SESS * 3600))); w0 = waited; day++; now = T0 + day * 86400; }
+    last = now;
+    if (DAILY) { const e0 = S.energy; R.rollDaily(S, now * 1000, { animals: 5 }, rnd); if (R.claimGift(S)) ev.push([played, 'gift ' + S.daily.giftN]); S.daily.tasks.forEach((t, i) => { if ((t.id === 'hello' || t.id === 'pet') && t.have < t.goal) { t.have = t.goal; now += 15; } if (R.claimTask(S, i)) tasksDone++; }); if (R.claimChest(S)) chests++; dailyE += S.energy - e0; }
     now += ACT; R.regen(S, now * 1000); R.tideRegen(S, now * 1000);
     S.emberAcc = Math.min(5, S.emberAcc + R.emberRate(S) * ACT);
     while (S.emberAcc >= 1 && empties().length) { S.emberAcc--; const gs = S.board.filter(c => c && c.g); const g = gs[Math.floor(rnd() * gs.length)]; S.board[empties()[0]] = R.genDrop(g, rnd, S); freeTaps++; }
@@ -21,43 +29,43 @@ function run(log) {
     const o = S.orders.find(o => R.orderReady(o, h));
     if (o) {
       o.wants.forEach(w => { const i = S.board.findIndex(c => c && !c.g && !c.s && c.k === w.k && c.t === w.t); S.board[i] = null; });
-      S.coins += Math.round(o.coins * R.goldMult(S)); S.energy += o.e; if (o.egg) S.gifts.push({ k: o.egg, t: 0 }); const up = R.addXp(S, o.xp); if (up) ev.push([now, 'level ' + S.lvl]);
-      S.orders = S.orders.filter(x => x !== o); fillOrders(); orders++; continue;
+      S.coins += Math.round(o.coins * R.goldMult(S)); S.energy += o.e; if (o.egg) S.gifts.push({ k: o.egg, t: 0 }); const up = R.addXp(S, o.xp); if (up) ev.push([played, 'level ' + S.lvl]);
+      S.orders = S.orders.filter(x => x !== o); fillOrders(); orders++; hit('serve'); continue;
     }
     // build
     const can = R.PLOTS.filter(p => S.plots[p.id] < 3 && !(p.need && S.lvl < p.need)).sort((a, b) => a.cost[S.plots[a.id]] - b.cost[S.plots[b.id]])[0];
     if (can && S.coins >= can.cost[S.plots[can.id]]) {
       S.coins -= can.cost[S.plots[can.id]]; const lv = ++S.plots[can.id];
       S.gifts.push(...R.plotGifts(can, lv)); if (can.gen) S.unl[can.gen] = 1;
-      R.addXp(S, R.PLOT_XP * lv); ev.push([now, `${can.id} L${lv}`]); continue;
+      R.addXp(S, R.PLOT_XP * lv); ev.push([played, `${can.id} L${lv}`]); continue;
     }
     // send grown dragons to the roost
     const di = S.board.findIndex(c => c && !c.s && R.CH[c.k]?.dragon && c.t >= 2);
     if (di >= 0) { const d = S.board[di]; const slots = R.roostSlots(S);
-      if (S.roost.length < slots) { S.roost.push(d); S.board[di] = null; ev.push([now, `roost ${d.k} t${d.t}`]); continue; }
+      if (S.roost.length < slots) { S.roost.push(d); S.board[di] = null; ev.push([played, `roost ${d.k} t${d.t}`]); continue; }
       const w = S.roost.reduce((m, x, i) => x.t < S.roost[m].t ? i : m, 0);
-      if (S.roost.length && S.roost[w].t < d.t) { S.board[di] = S.roost[w]; S.roost[w] = d; ev.push([now, `roost ${d.k} t${d.t}`]); continue; } }
+      if (S.roost.length && S.roost[w].t < d.t) { S.board[di] = S.roost[w]; S.roost[w] = d; ev.push([played, `roost ${d.k} t${d.t}`]); continue; } }
     // decorate rooms when no building is affordable (bot keeps a reserve for the next building)
     { const next = R.PLOTS.filter(p => S.plots[p.id] < 3 && !(p.need && S.lvl < p.need)).map(p => p.cost[S.plots[p.id]]).sort((a, b) => a - b)[0] ?? 0;
       const opts = R.ROOMS.filter(r => R.roomOpen(S, r)).flatMap(r => r.spots.filter(s => S.rooms?.[r.id]?.[s] == null).map(s => [r, s, R.spotCost(r, s)])).sort((a, b) => a[2] - b[2]);
-      if (opts.length && S.coins - opts[0][2] >= next * 0.6) { const [r, s] = opts[0]; const res = R.buySpot(S, r, s, 0); decorE += res.energy; spots++; if (res.roomDone) ev.push([now, 'room ' + r.id]); continue; } }
+      if (opts.length && S.coins - opts[0][2] >= next * 0.6) { const [r, s] = opts[0]; const res = R.buySpot(S, r, s, 0); decorE += res.energy; spots++; hit('deco'); if (res.roomDone) ev.push([played, 'room ' + r.id]); continue; } }
     // collect
     const ci = S.board.findIndex(c => c && !c.s && R.CH[c?.k]?.collect && (c.t >= 2 || c.k === 'bolt' && S.energy < 5 || empties().length < 4));
-    if (ci >= 0) { const c = S.board[ci]; const v = R.CH[c.k].val[c.t]; if (c.k === 'coin') S.coins += v; else if (c.k === 'gem') S.gems += v; else S.energy += v; S.board[ci] = null; continue; }
+    if (ci >= 0) { const c = S.board[ci]; const v = R.CH[c.k].val[c.t]; if (c.k === 'coin') S.coins += v; else if (c.k === 'gem') S.gems += v; else S.energy += v; S.board[ci] = null; hit('collect'); continue; }
     // merge (lowest tier first; generators too)
     let done = false;
     const idx = S.board.map((c, i) => i).filter(i => S.board[i] && !S.board[i].s);
     idx.sort((a, b) => (S.board[a].t ?? -1) - (S.board[b].t ?? -1));
     for (const a of idx) { for (let b = 0; b < S.board.length; b++) { if (a === b) continue; const k = R.mergeKind(S.board[a], S.board[b]);
-      if (k === 'merge' || k === 'unseal') { const A = S.board[a]; S.board[a] = null; S.board[b] = { k: A.k, t: A.t + 1 }; if (A.t + 1 > (S.disc[A.k] ?? -1)) S.disc[A.k] = A.t + 1; done = true; break; }
-      if (k === 'gen') { const A = S.board[a]; S.board[a] = null; S.board[b] = { g: A.g, l: (A.l || 1) + 1 }; ev.push([now, `gen ${A.g} L${(A.l || 1) + 1}`]); done = true; break; } }
+      if (k === 'merge' || k === 'unseal') { const A = S.board[a]; S.board[a] = null; S.board[b] = { k: A.k, t: A.t + 1 }; if (A.t + 1 > (S.disc[A.k] ?? -1)) S.disc[A.k] = A.t + 1; hit('merge'); hit('make', 1, A.k, A.t + 1); done = true; break; }
+      if (k === 'gen') { const A = S.board[a]; S.board[a] = null; S.board[b] = { g: A.g, l: (A.l || 1) + 1 }; ev.push([played, `gen ${A.g} L${(A.l || 1) + 1}`]); done = true; break; } }
       if (done) break; }
     if (done) continue;
     // board crowded: burn the least useful item
     const w = wanted();
     if (empties().length < 2) {
       const cand = S.board.map((c, i) => [c, i]).filter(([c]) => c && !c.g && !c.s && !R.CH[c.k].collect && !R.CH[c.k].dragon && !w[c.k + c.t]).sort((a, b) => a[0].t - b[0].t)[0];
-      if (cand) { burnE += R.burnItem(S, cand[0]); S.board[cand[1]] = null; burned++; continue; }
+      if (cand) { burnE += R.burnItem(S, cand[0]); S.board[cand[1]] = null; burned++; hit('burn'); continue; }
     }
     // tap a generator (prefer chains the orders want)
     if (!empties().length) { now += 5; continue; }
@@ -66,10 +74,10 @@ function run(log) {
     const gens = S.board.map((c, i) => [c, i]).filter(([c]) => c && c.g);
     gens.sort((a, b) => (need[b[0].g] || 0) - (need[a[0].g] || 0) + (b[0].l - a[0].l) * 0.1);
     let g = gens[0]; if (rnd() < 0.15) g = gens[Math.floor(rnd() * gens.length)];
-    const d = R.genDrop(g[0], rnd, S); S.energy--; taps++;
+    const d = R.genDrop(g[0], rnd, S); S.energy--; taps++; hit('tap');
     S.board[empties().sort((a, b) => Math.abs(a - g[1]) - Math.abs(b - g[1]))[0]] = d;
   }
-  return { S, ev, waited, taps, burned, orders, burnE, freeTaps, decorE, spots };
+  return { S, ev, waited, taps, burned, orders, burnE, freeTaps, decorE, spots, dailyE, tasksDone, chests, dayWait, total };
 }
 
 const r = run();
@@ -79,6 +87,8 @@ console.log(`Sim: ${HOURS} h of play, one action per ${ACT}s, seed ${SEED}`);
 console.log(`Level ${r.S.lvl}, coins left ${r.S.coins}, gems ${r.S.gems}, orders ${r.orders}, taps ${r.taps}, burned ${r.burned} (+${r.burnE} energy)`);
 console.log(`Dragons in the roost: ${r.S.roost.map(d => d.k + ' t' + d.t).join(', ') || 'none'}; free taps by ember dragons ${r.freeTaps}`);
 console.log(`Decorating: ${r.spots} spots bought, +${r.decorE} energy`);
-console.log(`Waiting for energy: ${fmt(r.waited)} (${Math.round(100 * r.waited / (HOURS * 3600))}% of the time)`);
+console.log(`Waiting for energy: ${fmt(r.waited)} (${Math.round(100 * r.waited / r.total)}% of the time)`);
 console.log('Town:', R.PLOTS.map(p => `${p.id} ${r.S.plots[p.id]}`).join(', '));
 console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost|room/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
+
+if (DAYS) console.log(`Per day waiting %: ${r.dayWait.join(' ')} | daily energy ${r.dailyE} in ${DAYS} days, tasks ${r.tasksDone}/${DAYS * 3}, chests ${r.chests}`);
