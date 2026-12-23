@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import fs from 'fs';
 const b = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});
+const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});await ctx.addInitScript(()=>{window.__testPause=1});
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const ready=()=>p.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:120000});
 // 1. home-screen app copy

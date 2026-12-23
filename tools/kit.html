@@ -7,10 +7,14 @@ RD.shadowMap.enabled=true;RD.toneMapping=THREE.ACESFilmicToneMapping;RD.outputCo
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cd3ee);
 scene.add(new THREE.HemisphereLight(0xffeccf,0x6b8fa0,1.4));const sun=new THREE.DirectionalLight(0xffe6c2,2.6);sun.position.set(8,14,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15});scene.add(sun);
 const cam=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,300);
-const g=await new GLTFLoader().loadAsync('../art/house.glb');const lib={};g.scene.children.forEach(c=>{lib[c.name]=c;c.position.set(0,0,0)});
+const lib={};for(const f of ['../art/house.glb','../art/nature.glb','../art/town.glb','../art/interior.glb']){try{const g=await new GLTFLoader().loadAsync(f);g.scene.children.forEach(c=>{lib[c.name]=c;c.position.set(0,0,0)})}catch(e){console.log('no',f)}}
 window.lib=lib;window.THREE=THREE;window.scene=scene;window.cam=cam;
 window.get=n=>{const o=lib[n].clone();o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});return o};
 window.shot=(px,py,pz,tx,ty,tz)=>{cam.position.set(px,py,pz);cam.lookAt(tx,ty,tz);RD.render(scene,cam);return RD.domElement.toDataURL('image/jpeg',.9)};
 const gr=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x6cbf4a}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;scene.add(gr);
+window.sheet=(names,cols,cell,fit)=>{names.forEach((n,i)=>{if(!lib[n]){console.log('missing',n);return}const o=get(n);const bb=new THREE.Box3().setFromObject(o);const sz=bb.getSize(new THREE.Vector3());if(fit){const k=fit/Math.max(sz.x,sz.y,sz.z);o.scale.multiplyScalar(k)}
+ o.position.x=(i%cols-(cols-1)/2)*cell;o.position.z=(Math.floor(i/cols))*cell*1.25;scene.add(o);
+ const cv=document.createElement('canvas');cv.width=512;cv.height=64;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,512,64);c.fillStyle='#000';c.font='bold 38px sans-serif';c.fillText(n.slice(0,26),6,44);const t=new THREE.CanvasTexture(cv);const m=new THREE.Mesh(new THREE.PlaneGeometry(cell*.95,cell*.12),new THREE.MeshBasicMaterial({map:t}));m.rotation.x=-.9;m.position.set(o.position.x,.1,o.position.z+cell*.55);scene.add(m)});
+ const rows=Math.ceil(names.length/cols);return [[0,cell*Math.max(cols,rows*1.3)*1.15,(rows-1)*cell*.62+cell*Math.max(cols,rows*1.3)*1.0,0,0,(rows-1)*cell*.62]]};
 window.ready=true;
 </script></body></html>

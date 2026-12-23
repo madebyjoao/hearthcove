@@ -1,0 +1,3 @@
+(async()=>{const H=await import('/src/houses.js?'+Date.now());const {buildHouse,buildRuin,buildYard,HOUSES,makeStyler,mergeStatic}=H;const st=makeStyler(THREE);const ids=IDS;let tot=0;
+ids.forEach((id,i)=>{const w=new THREE.Group();const h=LV?buildHouse(THREE,HOUSES[id],get,LV,st):buildRuin(THREE,HOUSES[id],get,st);w.add(h);const y=buildYard(THREE,id,get,LV,st,get);w.add(y.still);const m=mergeStatic(THREE,w);y.critters.forEach(c=>m.add(c));m.position.set((i%COLS)*34-(COLS-1)*17,0,Math.floor(i/COLS)*36);m.rotation.y=RY;scene.add(m);let t=0;m.traverse(o=>{if(o.isMesh)t+=o.geometry.index?o.geometry.index.count/3:o.geometry.attributes.position.count/3});tot+=t});console.log('tris',tot|0);
+return CAMS})()

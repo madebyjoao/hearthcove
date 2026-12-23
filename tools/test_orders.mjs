@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 const b = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 for(const [n,w,h] of [['port',390,844],['land',844,390]]){
-const p=await (await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:2})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:2});await ctx.addInitScript(()=>{window.__testPause=1});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8770/play/index.html');await p.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:180000});
 await p.evaluate(()=>__hc.showView('board'));await p.waitForTimeout(800);
 const r=await p.evaluate(()=>{const S=__S();const first=document.querySelector('#orders .ord:not(.giftc)').dataset.id;
