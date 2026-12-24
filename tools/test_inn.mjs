@@ -2,7 +2,7 @@
 import { open } from './h.mjs';
 const n = process.argv[2] || 'port', b0 = process.argv[3] || 'tavern', styles = (process.env.STYLES || '0').split(',').map(Number);
 const g = await open({ size: n === 'land' ? [852, 393] : [393, 852] }); const { p } = g;
-await p.evaluate(b => { const S = __S(); S.coins = 999999; S.plots[b] = 3; __hc.town().rebuild(); __hc.town().enter(b) }, b0);
+await p.evaluate(b => { const S = __S(); S.coins = 999999; S.free = 1; S.plots[b] = 3; __hc.town().rebuild(); __hc.town().enter(b) }, b0);
 await p.waitForFunction(() => __hc.town().inside(), null, { timeout: 120000 });
 if (!process.env.NOEMPTY) console.log('empty', JSON.stringify(await g.shot(`/tmp/i_${n}_${b0}_empty.png`, 3)));
 const rooms = await p.evaluate(async b => (await import('./rules.js')).buildingRooms(b).map(r => [r.id, r.spots]), b0);

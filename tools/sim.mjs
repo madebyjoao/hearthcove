@@ -33,7 +33,7 @@ function run(log) {
       S.orders = S.orders.filter(x => x !== o); fillOrders(); orders++; hit('serve'); continue;
     }
     // build
-    const can = R.PLOTS.filter(p => S.plots[p.id] < 3 && !(p.need && S.lvl < p.need)).sort((a, b) => a.cost[S.plots[a.id]] - b.cost[S.plots[b.id]])[0];
+    const can = R.PLOTS.filter(p => S.plots[p.id] < 3 && R.houseOpen(S, p.id)).sort((a, b) => a.cost[S.plots[a.id]] - b.cost[S.plots[b.id]])[0];
     if (can && S.coins >= can.cost[S.plots[can.id]]) {
       S.coins -= can.cost[S.plots[can.id]]; const lv = ++S.plots[can.id];
       S.gifts.push(...R.plotGifts(can, lv)); if (can.gen) S.unl[can.gen] = 1;
@@ -46,9 +46,9 @@ function run(log) {
       const w = S.roost.reduce((m, x, i) => x.t < S.roost[m].t ? i : m, 0);
       if (S.roost.length && S.roost[w].t < d.t) { S.board[di] = S.roost[w]; S.roost[w] = d; ev.push([played, `roost ${d.k} t${d.t}`]); continue; } }
     // decorate rooms when no building is affordable (bot keeps a reserve for the next building)
-    { const next = R.PLOTS.filter(p => S.plots[p.id] < 3 && !(p.need && S.lvl < p.need)).map(p => p.cost[S.plots[p.id]]).sort((a, b) => a - b)[0] ?? 0;
-      const opts = R.ROOMS.filter(r => R.roomOpen(S, r)).flatMap(r => r.spots.filter(s => S.rooms?.[r.id]?.[s] == null).map(s => [r, s, R.spotCost(r, s)])).sort((a, b) => a[2] - b[2]);
-      if (opts.length && S.coins - opts[0][2] >= next * 0.6) { const [r, s] = opts[0]; const res = R.buySpot(S, r, s, 0); decorE += res.energy; spots++; hit('deco'); if (res.roomDone) ev.push([played, 'room ' + r.id]); continue; } }
+    { const next = R.PLOTS.filter(p => S.plots[p.id] < 3 && R.houseOpen(S, p.id)).map(p => p.cost[S.plots[p.id]]).sort((a, b) => a - b)[0] ?? 0;
+      const opts = R.ROOMS.filter(r => R.houseOpen(S, r.b) && R.roomOpen(S, r)).flatMap(r => r.spots.filter(s => S.rooms?.[r.id]?.[s] == null).map(s => [r, s, R.spotCost(r, s)])).sort((a, b) => a[2] - b[2]);
+      if (opts.length && S.coins - opts[0][2] >= next * 0.6) { const [r, s] = opts[0]; const res = R.buySpot(S, r, s, 0); decorE += res.energy; spots++; hit('deco'); if (res.roomDone) ev.push([played, 'room ' + r.id]); if (R.houseDone(S, r.b)) ev.push([played, 'HOUSE ' + r.b]); continue; } }
     // collect
     const ci = S.board.findIndex(c => c && !c.s && R.CH[c?.k]?.collect && (c.t >= 2 || c.k === 'bolt' && S.energy < 5 || empties().length < 4));
     if (ci >= 0) { const c = S.board[ci]; const v = R.CH[c.k].val[c.t]; if (c.k === 'coin') S.coins += v; else if (c.k === 'gem') S.gems += v; else S.energy += v; S.board[ci] = null; hit('collect'); continue; }
@@ -89,6 +89,7 @@ console.log(`Dragons in the roost: ${r.S.roost.map(d => d.k + ' t' + d.t).join('
 console.log(`Decorating: ${r.spots} spots bought, +${r.decorE} energy`);
 console.log(`Waiting for energy: ${fmt(r.waited)} (${Math.round(100 * r.waited / r.total)}% of the time)`);
 console.log('Town:', R.PLOTS.map(p => `${p.id} ${r.S.plots[p.id]}`).join(', '));
-console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost|room/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
+console.log('Houses finished:', r.ev.filter(e => /HOUSE/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '));
+console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost|room|HOUSE/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
 
 if (DAYS) console.log(`Per day waiting %: ${r.dayWait.join(' ')} | daily energy ${r.dailyE} in ${DAYS} days, tasks ${r.tasksDone}/${DAYS * 3}, chests ${r.chests}`);

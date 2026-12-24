@@ -5,7 +5,7 @@ const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:2});
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto(`http://localhost:8770/${url}/index.html`);
 await p.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:120000});
-await p.evaluate(()=>{const S=__S();S.lvl=4;S.coins=9000;__hc.town().refresh()});
+await p.evaluate(()=>{const S=__S();S.lvl=4;S.coins=9000;S.free=1;__hc.town().refresh()});
 await p.evaluate(()=>__hc.town().open('roost'));await p.waitForTimeout(300);await p.screenshot({path:`/tmp/v3_${n}_roost0.png`});
 await p.click('#shDo');await p.waitForTimeout(1600);
 console.log(n,'gifts',JSON.stringify(await p.evaluate(()=>__S().gifts)));
