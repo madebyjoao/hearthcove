@@ -7,7 +7,7 @@ let seed = SEED * 9973; const rnd = () => (seed = (seed * 16807) % 2147483647) /
 
 function run(log) {
   let now = 0; const S = R.fresh(0);
-  const ev = []; let decorE = 0, spots = 0, freeTaps = 0, waited = 0, taps = 0, burned = 0, orders = 0, burnE = 0;
+  const ev = []; let decorE = 0, spots = 0, freeTaps = 0, waited = 0, mayorE = 0, taps = 0, burned = 0, orders = 0, burnE = 0;
   const empties = () => S.board.map((c, i) => c ? -1 : i).filter(i => i >= 0);
   const fillOrders = () => { while (S.orders.length < 4) S.orders.push(R.newOrder(S, rnd)); };
   const placeGifts = () => { while (S.gifts.length && empties().length) { const i = empties()[0]; S.board[i] = S.gifts.shift(); } };
@@ -49,6 +49,11 @@ function run(log) {
     { const next = R.PLOTS.filter(p => S.plots[p.id] < 3 && R.houseOpen(S, p.id)).map(p => p.cost[S.plots[p.id]]).sort((a, b) => a - b)[0] ?? 0;
       const opts = R.ROOMS.filter(r => R.houseOpen(S, r.b) && R.roomOpen(S, r)).flatMap(r => r.spots.filter(s => S.rooms?.[r.id]?.[s] == null).map(s => [r, s, R.spotCost(r, s)])).sort((a, b) => a[2] - b[2]);
       if (opts.length && S.coins - opts[0][2] >= next * 0.6) { const [r, s] = opts[0]; const res = R.buySpot(S, r, s, 0); decorE += res.energy; spots++; hit('deco'); if (res.roomDone) ev.push([played, 'room ' + r.id]); if (R.houseDone(S, r.b)) ev.push([played, 'HOUSE ' + r.b]); continue; } }
+    // public places: with coins to spare after the next building; mayor rewards as they come
+    { while (R.rankReady(S)) { const w = R.claimRank(S); ev.push([played, 'MAYOR ' + w.n]); mayorE += w.energy || 0; }
+      const next = R.PLOTS.filter(p => S.plots[p.id] < 3 && R.houseOpen(S, p.id)).map(p => p.cost[S.plots[p.id]]).sort((a, b) => a - b)[0] ?? 0;
+      const o = Object.keys(R.PLACES).filter(id => R.placeOpen(S, id)).flatMap(id => Object.keys(R.PLACES[id].pieces).filter(k => S.parks?.[id]?.[k] == null).map(k => [id, k, R.pieceCost(id, k)])).sort((a, b) => a[2] - b[2])[0];
+      if (o && !process.env.NOPLACES && S.coins - o[2] >= next * 0.5) { const res = R.buyPiece(S, o[0], o[1], 0); mayorE += res.energy; if (res.done) ev.push([played, 'PLACE ' + o[0]]); continue; } }
     // collect
     const ci = S.board.findIndex(c => c && !c.s && R.CH[c?.k]?.collect && (c.t >= 2 || c.k === 'bolt' && S.energy < 5 || empties().length < 4));
     if (ci >= 0) { const c = S.board[ci]; const v = R.CH[c.k].val[c.t]; if (c.k === 'coin') S.coins += v; else if (c.k === 'gem') S.gems += v; else S.energy += v; S.board[ci] = null; hit('collect'); continue; }
@@ -77,7 +82,7 @@ function run(log) {
     const d = R.genDrop(g[0], rnd, S); S.energy--; taps++; hit('tap');
     S.board[empties().sort((a, b) => Math.abs(a - g[1]) - Math.abs(b - g[1]))[0]] = d;
   }
-  return { S, ev, waited, taps, burned, orders, burnE, freeTaps, decorE, spots, dailyE, tasksDone, chests, dayWait, total };
+  return { mayorE, S, ev, waited, taps, burned, orders, burnE, freeTaps, decorE, spots, dailyE, tasksDone, chests, dayWait, total };
 }
 
 const r = run();
@@ -90,6 +95,7 @@ console.log(`Decorating: ${r.spots} spots bought, +${r.decorE} energy`);
 console.log(`Waiting for energy: ${fmt(r.waited)} (${Math.round(100 * r.waited / r.total)}% of the time)`);
 console.log('Town:', R.PLOTS.map(p => `${p.id} ${r.S.plots[p.id]}`).join(', '));
 console.log('Houses finished:', r.ev.filter(e => /HOUSE/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '));
+console.log('Places finished:', r.ev.filter(e => /PLACE/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '), '| mayor:', r.ev.filter(e => /MAYOR/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '), '| energy from places and mayor', r.mayorE);
 console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost|room|HOUSE/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
 
 if (DAYS) console.log(`Per day waiting %: ${r.dayWait.join(' ')} | daily energy ${r.dailyE} in ${DAYS} days, tasks ${r.tasksDone}/${DAYS * 3}, chests ${r.chests}`);
