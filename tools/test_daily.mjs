@@ -9,7 +9,7 @@ await p.evaluate(() => { const S = __S(); S.daily.tasks = [{ id: 'serve', goal: 
 await g.shot(`/tmp/dy_${n}_town.png`, 2);
 await p.evaluate(() => __hc.openDaily()); await p.waitForTimeout(300); await p.screenshot({ path: `/tmp/dy_${n}_1.png` });
 const a = await st(); await tap('#gNow'); await p.waitForTimeout(900); const b = await st(); console.log('gift 1: energy', a.e, '->', b.e, 'opened', b.d.giftN, 'again?', await p.evaluate(() => !!document.getElementById('gNow'))); await tap('#modal .mx');
-// pet an animal with a real tap
+await p.waitForTimeout(700); await p.evaluate(() => { const T = __town; T.goal.tx = -4; T.goal.tz = innerWidth > innerHeight ? -8.4 : -6.5; T.goal.dist *= innerWidth > innerHeight ? 1 : .7; T.step(2) }); // pet an animal with a real tap
 const pos = await p.evaluate(() => { const T = __town, A = __hc.town().animalScreen(); return A }); console.log('animals on screen', pos.length);
 if (pos.length) { await p.mouse.click(pos[0].x, pos[0].y); await p.waitForTimeout(350); await p.screenshot({ path: `/tmp/dy_${n}_pet.png` }); console.log('pet', pos[0].kind, 'counted', (await st()).d.tasks[2].have) }
 // merge and serve for real on the board

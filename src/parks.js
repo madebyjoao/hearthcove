@@ -2,7 +2,7 @@
 // Built in kit units like the houses (walls 3 high), centred on 0,0 with the front at +z; the town scales them by TS.
 export const PARK_STYLES = ['Cottage', 'Seaside', 'Royal'];
 export const PARKS = {
-  green: { n: 'Harbour Green', after: 'tavern', at: [-5, 4.25], w: 20, d: 16.4, gate: 3.4,
+  green: { n: 'Harbour Green', after: 'tavern', w: 20, d: 16.4, gate: 3.4,
     spots: { paths: [6.2, 0.4, 1.5], centre: [0, 5, 0], trees: [-7.6, 8.5, -5], beds: [4.6, 1.2, 4.2], benches: [-6, 1.6, 0.4], lamps: [-4.6, 5.2, 4.8], fence: [3.4, 4.6, 8] },
     names: { paths: 'Paths', centre: 'Fountain', trees: 'Trees', beds: 'Flower beds', benches: 'Benches', lamps: 'Lamps', fence: 'Fence and gate' } },
 };
