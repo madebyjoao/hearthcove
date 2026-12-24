@@ -4,7 +4,7 @@ const R=p=>path.join(process.cwd(),p), D=p=>R('dist/'+p);
 fs.rmSync(R('dist'),{recursive:true,force:true});
 for(const d of ['dist','dist/assets','dist/fonts','dist/lib/addons/loaders','dist/lib/addons/utils'])fs.mkdirSync(R(d),{recursive:true});
 const main=fs.readFileSync(R('src/main.js'),'utf8');
-const MODS=['rules.js','rooms.js','houses.js','grand.js','sky.js','fest.js','festui.js','sound.js'];const mods=Object.fromEntries(MODS.map(m=>[m,fs.readFileSync(R('src/'+m),'utf8')]));const rules=Object.values(mods).join('');
+const MODS=['rules.js','rooms.js','houses.js','grand.js','sky.js','fest.js','festui.js','sound.js','parks.js'];const mods=Object.fromEntries(MODS.map(m=>[m,fs.readFileSync(R('src/'+m),'utf8')]));const rules=Object.values(mods).join('');
 const VERSION=main.match(/const VERSION='([^']+)'/)[1];
 // icons -> one js file of webp data URIs
 const icons={};

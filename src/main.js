@@ -9,6 +9,7 @@ import {makeSky} from './sky.js';
 import * as FE from './fest.js';
 import {festUI} from './festui.js';
 import {makeSound} from './sound.js';
+import {PARKS,makeParks} from './parks.js';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
@@ -616,12 +617,15 @@ async function startTown(){
    const pt=new THREE.CanvasTexture(cv);const pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);
    for(const [col,op,n] of [[0x2f7a2a,.16,56],[0xd8f27a,.18,50]]){const pm=new THREE.MeshBasicMaterial({color:col,map:pt,transparent:true,opacity:op,depthWrite:false});
      for(let k=0;k<n;k++){const a=rnd()*6.283,rr=Math.sqrt(rnd())*15;const x=Math.cos(a)*rr*1.05,z=Math.sin(a)*rr+.5;const m=new THREE.Mesh(pg,pm);m.position.set(x,.008,z);const sc=1.6+rnd()*2.4;m.scale.set(sc,1,sc*(.6+rnd()*.5));m.rotation.y=rnd()*3;m.renderOrder=1;world.add(m);sky.season(m,false)}}}
+  const PARKB=Object.values(PARKS).map(c=>({x:c.at[0],z:c.at[1],w:c.w*.1+.35,d:c.d*.1+.35}));
+  const inPark=(x,z)=>PARKB.some(b=>Math.abs(x-b.x)<b.w-.2&&Math.abs(z-b.z)<b.d-.2);
   // ---- grass tufts and little flowers on the open grass ----
   {const busy=new Set([...road,...blocked]);const spots=[];
    for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){const d=dist(q,r);if(d>RAD-1||busy.has(key(q,r)))continue;const c=hx(q,r);
      const n=3+Math.floor(rnd()*4);for(let k=0;k<n;k++){const a=rnd()*6.283,rr=.25+rnd()*.6;spots.push([c.x+Math.cos(a)*rr,c.z+Math.sin(a)*rr])}}
    // also along the road edges and near plots, but sparser
    for(const k of road){const [q,r]=k.split(',').map(Number);if(dist(q,r)>RAD-1)continue;const c=hx(q,r);if(rnd()<.6){const a=rnd()*6.283;spots.push([c.x+Math.cos(a)*.85,c.z+Math.sin(a)*.85])}}
+   for(let i=spots.length;i--;)if(inPark(...spots[i]))spots.splice(i,1);
    const blade=new THREE.ConeGeometry(.035,.22,3);blade.translate(0,.11,0);
    const tuft=BufferGeometryUtils.mergeGeometries([0,1,2,3].map(k=>{const b=blade.clone();b.rotateZ((k-1.5)*.32);b.rotateY(k*1.7);b.translate((k-1.5)*.03,0,(k%2-.5)*.04);return b}));
    const tm=new THREE.MeshStandardMaterial({color:0x5fae3c,roughness:.9});
@@ -663,6 +667,9 @@ async function startTown(){
   {const c=hx(0,0);[['h_present_A_red',.5,.25],['h_present_B_blue',-.45,.35],['h_present_C_yellow',.1,.55]].forEach(([n,x,z])=>deco(n,c.x+x,c.z+z,.28));}
   const freeNear=(q,r)=>DIRS.map(([dq,dr])=>[q+dq,r+dr]).filter(([a,b])=>inner(a,b)&&!road.has(key(a,b))&&!blocked.has(key(a,b)));
   const taken=new Set();let snowSpot=null,gingerSpot=null;
+  const parkObj={};
+  // land kept free for the public places
+  for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++){const v=hx(q,r);if(PARKB.some(b=>Math.abs(v.x-b.x)<b.w+.5&&Math.abs(v.z-b.z)<b.d+.4))taken.add(key(q,r))}
   {const w=freeNear(0,0)[0]||[1,1];const p=hx(...w);deco('b_well',p.x,p.z,1.3,.4);taken.add(key(...w));
    [['barrel',.55,.4],['bucket_water',-.5,.3]].forEach(([n,x,z])=>deco(n,p.x+x,p.z+z,1.3));
    // the snowman and, later, the gingerbread house: the nearest open hexes in front of the square
@@ -776,10 +783,16 @@ async function startTown(){
     const lb=new THREE.Box3().setFromObject(get('h_lantern_mini')),ly=(lb.min.y+(lb.max.y-lb.min.y)*.82)*1.15,heads=lampAt.map(([x,z])=>[x,ly+.1,z+.24]),pools=lampAt.map(([x,z])=>[x,z,2.6]);
     for(const p of PLOTS){const lv=peek?3:S.plots[p.id];if(!lv)continue;const c=hx(p.q,p.r),sp=HOUSES[p.id];for(const b of sp.blocks)if((b.storeys[0].min||1)<=lv)pools.push([c.x+(b.x0+b.w/2)*TS,c.z+(b.z0+b.d+1.6)*TS,b.w*TS*2])}
     if(S.deco?.ginger&&gingerSpot)pools.push([gingerSpot.x,gingerSpot.z+.6,3.4]);
+    for(const o of Object.values(parkObj))for(const [x,y,z] of o.userData.lamps){heads.push([x,y,z]);pools.push([x,z-.1,2.4])}
     sky.lamps(heads,pools)}
   for(const p of PLOTS){setPlot(p,false);await new Promise(r=>setTimeout(r))}
   lampLight();
 
+  // ---- public places (parks.js) ----
+  const parks=makeParks(THREE,{nget,kget,style:m=>ostyle(m),sign:(t,w,bg,fg)=>piece(THREE,'sign',t,0,0,0,w,bg,fg)});
+  function setPark(id){const old=parkObj[id];if(old)world.remove(old);const c=PARKS[id],st=S.parks?.[id];if(!st)return;const {g,lamps}=parks.build(id,st),keep=new THREE.Group();
+    // water and jets stay as they are, the rest is joined per material
+    [...g.children].forEach(o=>{if(o.isPoints||o.isInstancedMesh||o.userData.nosnow)keep.add(o)});const m=mergeStatic(THREE,g,'','out');const all=new THREE.Group();all.add(m,keep);all.scale.setScalar(TS);all.position.set(c.at[0],.01,c.at[1]);all.userData.lamps=lamps.map(([x,y,z])=>[c.at[0]+x*TS,y*TS+.02,c.at[1]+z*TS+.1]);world.add(all);parkObj[id]=all;snowTown(all);lampLight()}
   // ---- decorations won at the Winter festival: they stay in town ----
   let decoG=null,train=null;
   function festDeco(){
@@ -800,6 +813,7 @@ async function startTown(){
     if(sky.ready)lampLight();snowTown(decoG);decoG.traverse(m=>{if(m.isMesh)m.castShadow=true})}
   let sceneT=0;
   function stepTrain(dt){if(!train)return;train.a-=dt*.32;train.cars.forEach((o,k)=>{const a=train.a+k*.35;o.position.set(train.c.x+Math.cos(a)*train.r,.09,train.c.z+Math.sin(a)*train.r);o.rotation.y=-a+Math.PI})}
+  for(const id in PARKS)setPark(id);
   festDeco();
   // dust puffs for building
   const puffs=[];const puffMat=new THREE.MeshStandardMaterial({color:0xf3e2c4,roughness:1,transparent:true});
@@ -814,7 +828,7 @@ async function startTown(){
     const x=rig.tx+Math.sin(rig.az)*Math.cos(rig.el)*rig.dist, z=rig.tz+Math.cos(rig.az)*Math.cos(rig.el)*rig.dist, y=Math.sin(rig.el)*rig.dist;
     cam.position.set(x,y,z);cam.lookAt(rig.tx,0,rig.tz);
   }
-  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;RD.setSize(w,h,false);sky.pixels(h*RD.getPixelRatio());cam.aspect=w/h;cam.updateProjectionMatrix()}
+  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;RD.setSize(w,h,false);sky.pixels(h*RD.getPixelRatio());parks.pixels(h*RD.getPixelRatio());cam.aspect=w/h;cam.updateProjectionMatrix()}
   resize();
   // after a rotation, re-frame the island for the new shape (portrait needs to be further away)
   let wasPortrait=wrap.clientWidth<wrap.clientHeight,lastW=0,lastH=0;
@@ -1564,7 +1578,7 @@ async function startTown(){
      const st=c.right*2/2048*8,sx=Math.round(rig.tx/st)*st,sz=Math.round(rig.tz/st)*st;sun.position.set(sx+sky.pos[0],sky.pos[1],sz+sky.pos[2]);sun.target.position.set(sx,0,sz)}
     critters.forEach(c=>stepCritter(c,dt));
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
-    stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);if((sceneT-=dt)<0){sceneT=3;pickMusic()}
+    parks.step(t);stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);if((sceneT-=dt)<0){sceneT=3;pickMusic()}
     for(const o of Object.values(plotObj))o.traverse(m=>{if(m.userData.lift!=null){m.userData.lift+=dt;const up=Math.min(1,m.userData.lift*1.8)*9;m.position.y+=up-(m.userData.lifted||0);m.userData.lifted=up}});
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
@@ -1576,7 +1590,8 @@ async function startTown(){
   }
   snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
-  town={goHouse,houseHello,houseParty,sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  parks.pixels(wrap.clientHeight*RD.getPixelRatio());
+  town={goHouse,setPark,houseHello,houseParty,land:()=>({road:[...road],blocked:[...blocked],plaza:[gingerSpot,snowSpot]}),sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up
