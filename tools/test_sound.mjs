@@ -1,0 +1,18 @@
+// music and sounds really play, follow the time and the settings. node tools/test_sound.mjs   (COPY=art for the artifact copy)
+import { open } from './h.mjs';
+const g = await open({}); const { p } = g; let ok = true; const say = (n, v, good) => { if (!good) ok = false; console.log(good ? 'ok  ' : 'FAIL', n, v) };
+await p.evaluate(() => { __hc.festDate(new Date('2026-12-24T12:00')); __hc.town().sky.fix(new Date('2026-12-24T12:00')); __S().fest.hi = 1; document.getElementById('modal').classList.remove('on') });
+say('silent before the first touch', await p.evaluate(() => !!__hc.snd.ctx), !(await p.evaluate(() => !!__hc.snd.ctx)));
+await p.mouse.click(200, 5); await p.waitForTimeout(2500); say('after a touch', await p.evaluate(() => __hc.snd.ctx.state), (await p.evaluate(() => __hc.snd.ctx.state)) === 'running');
+const now = () => p.evaluate(() => __hc.snd.now()); await g.step(4); await p.waitForTimeout(1500); say('noon', await now(), (await now()) === 'day');
+await p.evaluate(() => __hc.town().sky.fix(new Date('2026-12-24T21:00'))); await g.step(4); await p.waitForTimeout(2500); say('21:00', await now(), (await now()) === 'eve');
+await p.evaluate(() => __hc.fest.open()); await p.waitForTimeout(2500); say('festival board', await now(), (await now()) === 'fest');
+const level = () => p.evaluate(async () => { const c = __hc.snd.ctx, D = c.destination; const an = c.createAnalyser(); an.fftSize = 2048; __hc.snd.tap(an); let m = 0; const b = new Float32Array(2048); for (let k = 0; k < 25; k++) { await new Promise(r => setTimeout(r, 60)); an.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)) } return +m.toFixed(3) });
+let v = await level(); say('music level', v, v > 0.02 && v < 0.98);
+await p.evaluate(() => __hc.fest.move(14, 15)); const l = await p.evaluate(() => __hc.snd.log.join()); say('merge makes a sound', l, /merge/.test(l)); await p.evaluate(() => __hc.fest.close()); await p.waitForTimeout(1500); say('back in town', await now(), (await now()) === 'eve');
+await p.evaluate(() => { document.getElementById('ava').parentElement.click(); document.querySelector('.setr[data-k=music]').click() }); await p.waitForTimeout(2200); v = await level(); say('music off', [await now(), v], !(await now()) && v < 0.005);
+await p.evaluate(() => document.querySelector('.setr[data-k=music]').click()); await p.waitForTimeout(1500); say('music on again', await now(), (await now()) === 'eve'); await p.evaluate(() => __hc.closeModal ? __hc.closeModal() : document.getElementById('modal').classList.remove('on'));
+await p.evaluate(() => { const S = __S(); __hc.showView('board'); S.board = S.board.map(() => null); S.board[0] = { g: 'hearth', l: 1 }; S.board[10] = { k: 'coin', t: 2 }; __hc.drawBoard(); __hc.after(); __hc.snd.log.length = 0; __hc.tapCell(0) }); say('generator tap', await p.evaluate(() => __hc.snd.log.join()), (await p.evaluate(() => __hc.snd.log.join())) === 'tap');
+await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }); await p.waitForTimeout(400); say('app in the background', await p.evaluate(() => __hc.snd.ctx.state), (await p.evaluate(() => __hc.snd.ctx.state)) === 'suspended');
+await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }); await p.waitForTimeout(500); say('and back', await p.evaluate(() => __hc.snd.ctx.state), (await p.evaluate(() => __hc.snd.ctx.state)) === 'running');
+console.log('errors', g.errs.filter(e => !/404/.test(e)), ok && !g.errs.filter(e => !/404/.test(e)).length ? 'PASS' : 'FAIL'); await g.close();
