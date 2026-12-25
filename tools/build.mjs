@@ -4,14 +4,14 @@ const R=p=>path.join(process.cwd(),p), D=p=>R('dist/'+p);
 fs.rmSync(R('dist'),{recursive:true,force:true});
 for(const d of ['dist','dist/assets','dist/fonts','dist/lib/addons/loaders','dist/lib/addons/utils'])fs.mkdirSync(R(d),{recursive:true});
 const main=fs.readFileSync(R('src/main.js'),'utf8');
-const MODS=['rules.js','land.js','rooms.js','houses.js','grand.js','sky.js','fest.js','festui.js','sound.js','parks.js','placeui.js'];const mods=Object.fromEntries(MODS.map(m=>[m,fs.readFileSync(R('src/'+m),'utf8')]));const rules=Object.values(mods).join('');
+const MODS=['rules.js','land.js','rooms.js','houses.js','grand.js','sky.js','fest.js','festui.js','sound.js','parks.js','placeui.js','story.js','people.js','storyui.js'];const mods=Object.fromEntries(MODS.map(m=>[m,fs.readFileSync(R('src/'+m),'utf8')]));const rules=Object.values(mods).join('');
 const VERSION=main.match(/const VERSION='([^']+)'/)[1];
 // icons -> one js file of webp data URIs
 const icons={};
 for(const f of fs.readdirSync(R('art/icons')).sort()){
   const k=f.replace(/\.png$/,'');let img=sharp(R('art/icons/'+f));
   if(!k.startsWith('v_'))img=sharp(await img.trim().toBuffer()).resize(192,192,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}});
-  else img=img.resize(192,192);
+  else img=img.resize(320,320);
   icons[k]='data:image/webp;base64,'+(await img.webp({quality:86}).toBuffer()).toString('base64');
 }
 const iconsJs='window.ICONS='+JSON.stringify(icons)+';\n';

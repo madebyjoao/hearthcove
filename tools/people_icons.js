@@ -1,0 +1,6 @@
+// portraits for the order cards and scenes: OUT is a strip of 12 (tools/people_icons.sh cuts it)
+const P=await import('../src/people.js?'+Math.random()),L=new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader(),lib={};for(const f of ['town','interior'])(await L.loadAsync('../art/'+f+'.glb')).scene.children.slice().forEach(c=>{lib[c.name]=c});
+const M=P.makePeople(THREE,{kit:n=>src[n].scene,prop:n=>{const o=lib[n].clone(true);o.position.set(0,0,0);const g=new THREE.Group();g.add(o);return g},clone,clip:(n,c)=>src[n].animations.find(a=>a.name===c)});
+const W=512,cv=document.createElement('canvas');cv.width=W*12;cv.height=W;const x=cv.getContext('2d');scene.background=null;RD.setClearColor(0,0);RD.setPixelRatio(1);RD.setSize(W,W);cam.aspect=1;cam.fov=20;cam.updateProjectionMatrix();sun.position.set(4,6,9);
+P.PEOPLE.forEach((p,i)=>{const o=M.build(p.id);o.scale.setScalar((p.size||1)**.35);const mx=new THREE.AnimationMixer(o);mx.clipAction(src[p.body].animations.find(a=>a.name==='Idle')).play();mx.update(.4);o.rotation.y=.28;scene.add(o);const big=p.id==='mirel'?1.16:p.id==='olaf'||p.id==='tansy'||p.id==='pip'||p.id==='nell'?1.04:1;cam.position.set(0,1.85,7.2*big);cam.lookAt(0,(p.id==='mirel'?1.78:1.62),0);RD.render(scene,cam);x.drawImage(RD.domElement,i*W,0);scene.remove(o)});
+window.shot=()=>cv.toDataURL('image/png');return []

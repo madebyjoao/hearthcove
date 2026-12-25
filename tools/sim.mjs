@@ -1,5 +1,6 @@
 // Pacing sim: a bot plays Hearthcove's rules. node tools/sim.mjs [hours] [seconds per action] [seed]
-import * as R from '../src/rules.js';
+import * as R from '../src/rules.js'; import * as T from '../src/story.js';
+const STORY = !process.env.NOSTORY; let sOrd = 0, sV = 0;
 // DAYS=7 SESS=1 plays 1 h a day for 7 days (energy refills overnight); DAILY=1 uses daily gifts and tasks
 const DAYS = +(process.env.DAYS || 0), SESS = +(process.env.SESS || 1), DAILY = !!process.env.DAILY;
 const HOURS = +(process.argv[2] || 6), ACT = +(process.argv[3] || 2), SEED = +(process.argv[4] || 1);
@@ -11,7 +12,8 @@ function run(log) {
   const empties = () => S.board.map((c, i) => c ? -1 : i).filter(i => i >= 0);
   const fillOrders = () => { while (S.orders.length < 4) S.orders.push(R.newOrder(S, rnd)); };
   const placeGifts = () => { while (S.gifts.length && empties().length) { const i = empties()[0]; S.board[i] = S.gifts.shift(); } };
-  const wanted = () => { const w = {}; S.orders.forEach(o => o.wants.forEach(x => { w[x.k + x.t] = 1; for (let t = 0; t < x.t; t++) w[x.k + t] = 1; })); return w; };
+  const allOrders = () => { const o = STORY && T.storyOrder(S); return o ? [...S.orders, o] : S.orders; };
+  const wanted = () => { const w = {}; allOrders().forEach(o => o.wants.forEach(x => { w[x.k + x.t] = 1; for (let t = 0; t < x.t; t++) w[x.k + t] = 1; })); return w; };
   fillOrders();
   const T0 = 9 * 3600; let day = 0, dailyE = 0, tasksDone = 0, chests = 0, played = 0, dayWait = [], w0 = 0;
   const hit = (id, n, k, t) => { if (DAILY) R.dailyHit(S, id, n, k, t); };
@@ -26,10 +28,13 @@ function run(log) {
     placeGifts();
     // serve
     const h = R.have(S);
-    const o = S.orders.find(o => R.orderReady(o, h));
+    if (STORY) { const sc = T.scene(S); if (sc) { T.seen(S, sc); ev.push([played, `STORY ${sc.h} ${sc.part}`]); now += 40; continue; } }
+    const o = allOrders().find(o => R.orderReady(o, h));
     if (o) {
       o.wants.forEach(w => { const i = S.board.findIndex(c => c && !c.g && !c.s && c.k === w.k && c.t === w.t); S.board[i] = null; });
       S.coins += Math.round(o.coins * R.goldMult(S)); S.energy += o.e; if (o.egg) S.gifts.push({ k: o.egg, t: 0 }); const up = R.addXp(S, o.xp); if (up) ev.push([played, 'level ' + S.lvl]);
+      if (o.story) { T.storyServed(S, o); sOrd++; sV += o.wants.reduce((a, w) => a + 2 ** w.t, 0); } else if (STORY) T.befriend(S, T.whoOf(o), 1);
+      if (STORY) { const d = Math.floor(now / 86400); for (const w of R.met(S).slice(0, 5)) T.hello(S, w, d); for (const w in R.NAMES) while (T.heartReady(S, w)) { const g = T.claimHeart(S, w); ev.push([played, `HEART ${w} ${g.i}`]); } }
       S.orders = S.orders.filter(x => x !== o); fillOrders(); orders++; hit('serve'); continue;
     }
     // build
@@ -75,7 +80,7 @@ function run(log) {
     // tap a generator (prefer chains the orders want)
     if (!empties().length) { now += 5; continue; }
     if (S.energy <= 0) { const dt = R.REGEN_MS / 1000; now += dt; waited += dt; continue; }
-    const need = {}; S.orders.forEach(o => o.wants.forEach(x => need[x.k] = (need[x.k] || 0) + 2 ** x.t));
+    const need = {}; allOrders().forEach(o => o.wants.forEach(x => need[x.k] = (need[x.k] || 0) + 2 ** x.t));
     const gens = S.board.map((c, i) => [c, i]).filter(([c]) => c && c.g);
     gens.sort((a, b) => (need[b[0].g] || 0) - (need[a[0].g] || 0) + (b[0].l - a[0].l) * 0.1);
     let g = gens[0]; if (rnd() < 0.15) g = gens[Math.floor(rnd() * gens.length)];
@@ -96,6 +101,7 @@ console.log(`Waiting for energy: ${fmt(r.waited)} (${Math.round(100 * r.waited /
 console.log('Town:', R.PLOTS.map(p => `${p.id} ${r.S.plots[p.id]}`).join(', '));
 console.log('Houses finished:', r.ev.filter(e => /HOUSE/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '));
 console.log('Places finished:', r.ev.filter(e => /PLACE/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '), '| mayor:', r.ev.filter(e => /MAYOR/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '), '| energy from places and mayor', r.mayorE);
+if (STORY) { console.log('Story:', r.ev.filter(e => /STORY/.test(e[1])).map(e => e[1].slice(6) + ' ' + fmt(e[0])).join(', '), `| ${sOrd} story orders worth ${sV} energy`); console.log('Hearts:', Object.keys(R.NAMES).map(w => `${w} ${T.hearts(r.S, w)}`).join(', '), '| first 1/3/5:', [1, 3, 5].map(n => { const e = r.ev.find(e => new RegExp('HEART \\w+ ' + n).test(e[1])); return e ? fmt(e[0]) : '-' }).join(' / ')); }
 console.log('Milestones:'); r.ev.filter(e => /L\d|level (3|5|8|10)$|roost|room|HOUSE/.test(e[1])).forEach(e => console.log('  ' + fmt(e[0]) + '  ' + e[1]));
 
 if (DAYS) console.log(`Per day waiting %: ${r.dayWait.join(' ')} | daily energy ${r.dailyE} in ${DAYS} days, tasks ${r.tasksDone}/${DAYS * 3}, chests ${r.chests}`);

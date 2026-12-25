@@ -25,7 +25,9 @@ export const PEOPLE = [
 export const person = id => PEOPLE.find(p => p.id === id);
 
 // kit(n): the adventurer model n (its scene); prop(n): a prop model; clone: copies a rigged model
-export function makePeople(THREE, { kit, prop, clone, clip }) {
+// merge / join (optional, for the game): merge(group) joins still meshes, join([geometries]) joins geometries; fewer draw calls
+export function makePeople(THREE, { kit, prop, clone, clip, merge, join }) {
+  const nm = n => n.replace(/_\d+$/, '');       // the loader adds _1, _2 to names that several models share
   const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o }), C = n => new THREE.Color(n);
   const skins = new Set(Object.values(SKIN));
   // ---- repaint squares of a colour sheet, light at the top and darker below, as in the original ----
@@ -65,26 +67,47 @@ export function makePeople(THREE, { kit, prop, clone, clip }) {
   const GRIP = { t_fishing_rod: [0.82, 0, -1.9, 0, 0, 0, 0], t_hammer: [0.95, 0, 0.5, 0, 0, -0.08, 0.02], t_lantern: 'hang', t_saw: [0.62, 0, 0, 1.35, 0, 0, 0.05], d_keyring_hanging: [0.5, 0, 0, 0, 0, 0.02, 0.1], 'Barbarian:Mug': [1, 0, 0, 0, 0, 0, 0.1], 'Mage:2H_Staff': [0.78, 0, 0, 0.13, -0.05, 0, 0.12] };
 
   function build(id) {
-    const p = person(id), src = kit(p.body), o = clone(src), all = {}; o.traverse(m => { if (m.isMesh) all[m.name] = m });
+    const p = person(id), src = kit(p.body), o = clone(src), all = {}; o.traverse(m => { if (m.isMesh) all[nm(m.name)] = m });
     const sheet = {}, look = (k, extra) => sheet[k + JSON.stringify(extra)] ||= paint(kitMat(k), extra), keep = new Set(['ArmLeft', 'ArmRight', 'Body', 'LegLeft', 'LegRight'].map(x => bodyName(p.body) + '_' + x));
     const bodyM = look(p.body, squares(p.body, p.c)); if (p.cape) keep.add(bodyName(p.body) + '_Cape');
     for (const n in all) { const m = all[n]; if (!keep.has(n)) { m.parent.remove(m); continue } m.material = bodyM; m.castShadow = m.receiveShadow = true; m.frustumCulled = false }
-    o.updateMatrixWorld(true); const bones = {}; o.traverse(b => { if (b.isBone) bones[b.name] = b }); const any = Object.values(all).find(m => m.isSkinnedMesh && keep.has(m.name));
+    o.updateMatrixWorld(true); const bones = {}; o.traverse(b => { if (b.isBone) bones[nm(b.name)] = b }); const any = Object.values(all).find(m => m.isSkinnedMesh && keep.has(nm(m.name)));
     // the head, from any of the models
     const hs = part(p.head, 'Head'), hm = look(p.head, { '0/0': SKIN[p.skin], [HAIR[p.head]]: p.hair, ...(p.hood ? { '1/1': p.hood } : {}), ...(p.head === 'Barbarian' ? {} : {}) }), head = new THREE.SkinnedMesh(hs.geometry, hm); head.name = 'Head'; head.castShadow = head.receiveShadow = true; head.frustumCulled = false; any.parent.add(head); head.position.copy(hs.position); head.quaternion.copy(hs.quaternion); head.scale.copy(hs.scale); head.updateMatrixWorld(true);
-    head.bind(new THREE.Skeleton(hs.skeleton.bones.map(b => bones[b.name]), hs.skeleton.boneInverses), hs.bindMatrix);
+    head.bind(new THREE.Skeleton(hs.skeleton.bones.map(b => bones[nm(b.name)]), hs.skeleton.boneInverses), hs.bindMatrix);
     if (p.hat) { const h = hatOf(p.hat), q = h.clone(); q.material = look(p.hat, p.hatC || {}); q.castShadow = true; bones.head.add(q) }
     for (const [w, ...a] of p.wear || []) { const [bone, g] = WEAR[w](...a); g.name = 'wear_' + w; o.add(g); g.updateMatrixWorld(true); bones[bone].attach(g) }
     // things in the hands go on once the arms are down
-    const mx = new THREE.AnimationMixer(o), idle = clip(p.body, 'Idle'); if (idle) { mx.clipAction(idle).play(); mx.update(0.01) } o.updateMatrixWorld(true);
+    const mx = new THREE.AnimationMixer(o), idle = clip(p.body, 'Idle', o); if (idle) { mx.clipAction(idle).play(); mx.update(0.01) } o.updateMatrixWorld(true);
     for (const [n, side, ...a] of p.hold || []) { const slot = bones['handslot' + side] || bones['handslot.' + side]; let g;
       if (HOLD[n]) g = HOLD[n](...a); else if (GRIP[n] === 'hang') { const q = prop(n).clone(true), b = new THREE.Box3().setFromObject(q), k = 0.6 / (b.max.y - b.min.y); g = new THREE.Group(); q.scale.multiplyScalar(k); q.position.set(-(b.min.x + b.max.x) / 2 * k, -b.max.y * k + 0.05, 0.1 - (b.min.z + b.max.z) / 2 * k); g.add(q) } else { const [s, rx, ry, rz, x, y, z] = GRIP[n], q = n.includes(':') ? kitProp(n, p.propC) : prop(n).clone(true); g = new THREE.Group(); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.scale.multiplyScalar(s); g.add(q) }
       const h = new THREE.Group(); h.name = 'hold'; h.add(g); h.position.copy(slot.getWorldPosition(new THREE.Vector3())); o.worldToLocal(h.position); o.add(h); h.updateMatrixWorld(true); slot.attach(h); h.traverse(m => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false } }) }
-    mx.stopAllAction(); o.scale.setScalar(p.size || 1); o.userData.person = id; return o;
+    mx.stopAllAction(); if (merge) lighten(o, any, keep, all, p.body + (p.cape || '')); o.scale.setScalar(p.size || 1); o.userData.person = id; return o;
   }
   const kitProp = (n, c) => { const [k, x] = n.split(':'), m = part(k, x, true).clone(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); m.visible = true; m.material = c ? paint(kitMat(k), c) : kitMat(k); return m };
+  // clothes become one mesh, and each worn or held thing becomes one or two
+  const joined = {};
+  function lighten(o, any, keep, all, k) {
+    const ms = Object.values(all).filter(m => m.isSkinnedMesh && keep.has(nm(m.name))); joined[k] ||= join(ms.map(m => { const g = m.geometry.clone(); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(a)) g.deleteAttribute(a); return g }));
+    if (joined[k]) { const b = new THREE.SkinnedMesh(joined[k], any.material); b.castShadow = b.receiveShadow = true; b.position.copy(any.position); b.quaternion.copy(any.quaternion); b.scale.copy(any.scale); any.parent.add(b); b.updateMatrixWorld(true); b.bind(any.skeleton, any.bindMatrix); ms.forEach(m => m.parent.remove(m)) }
+    const loose = []; o.traverse(g => { if (g.name === 'hold' || g.name.startsWith('wear_')) loose.push(g) });
+    for (const g of loose) { const q = merge(g); q.name = g.name; q.position.copy(g.position); q.quaternion.copy(g.quaternion); q.scale.copy(g.scale); g.parent.add(q); g.parent.remove(g) }
+  }
+  // ---- what a good friend puts beside their gate ----
+  const KEEP = {
+    bram: () => put(prop('d_keg_decorated').clone(true), 1.9), fen() { const g = new THREE.Group(); g.add(put(prop('r_Food_Barrel_Fish').clone(true), 1.5)); const r = put(prop('t_fishing_rod').clone(true), 3); r.position.x += 0.8; g.add(r); return g }, aldo: () => put(prop('t_anvil').clone(true), 1.3),
+    olaf() { const g = new THREE.Group(); const n = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.26, 8, 20), mat(0x9a6834)); n.rotation.x = Math.PI / 2; n.position.y = 0.2; const e = HOLD.egg(); e.scale.setScalar(3.6); g.add(n, e); return g },
+    marlo() { const g = new THREE.Group(), m = mat(0x4a5a6a, { roughness: 0.5 }); g.add(mesh(new THREE.BoxGeometry(0.2, 2, 0.2), m, 0, 1.15, 0), mesh(new THREE.BoxGeometry(1.1, 0.2, 0.2), m, 0, 1.85, 0), mesh(new THREE.TorusGeometry(0.24, 0.08, 8, 18), m, 0, 2.35, 0)); const a = mesh(new THREE.TorusGeometry(0.82, 0.12, 8, 20, Math.PI), m, 0, 1, 0); a.rotation.z = Math.PI; g.add(a); g.rotation.x = -0.14; return g },
+    tansy: () => up(HOLD.basket(), 3.2, 1.6), tobin: () => up(HOLD.wheat(), 2.4, 0.9), nell: () => up(HOLD.yarn(0xe0567a), 3, 0.15), sable: () => put(prop('t_lantern').clone(true), 2),
+    wren() { const g = new THREE.Group(), w = mat(0x9a6536), l = mat(0xc8925a); g.add(mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.4, 8), w, 0, 1.2, 0)); [[2, 0.12, 0x8ac06a], [1.45, -0.14, 0xe8b04a]].forEach(([y, r, c], i) => { const o = mesh(new THREE.BoxGeometry(1.5, 0.38, 0.12), l, i ? -0.18 : 0.18, y, 0.1); o.rotation.z = r; g.add(o); g.add(mesh(new THREE.BoxGeometry(0.9, 0.1, 0.14), mat(c), i ? -0.18 : 0.18, y, 0.12)) }); return g },
+    mirel() { const g = new THREE.Group(), au = mat(0xe8b03a, { metalness: 0.3, roughness: 0.4 }); g.add(mesh(new THREE.CylinderGeometry(0.4, 0.55, 0.3, 16), mat(0x6a5a9a), 0, 0.15, 0), mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.6, 8), au, 0, 0.55, 0), ball(0.66, mat(0x2c3470), 0, 1.4, 0, 20)); const t = mesh(new THREE.TorusGeometry(0.82, 0.05, 8, 30), au, 0, 1.4, 0); t.rotation.set(1.1, 0.3, 0); g.add(t); for (let i = 0; i < 14; i++) { const h = 1 - (i + 0.5) / 7, q = Math.sqrt(1 - h * h), a = i * 2.4; g.add(ball(0.06, mat(0xffe48a), Math.cos(a) * q * 0.66, 1.4 + h * 0.66, Math.sin(a) * q * 0.66, 6)) } return g },
+    pip() { const g = new THREE.Group(), au = mat(0xf0b832, { metalness: 0.25, roughness: 0.4 }); g.add(mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 18), mat(0xb4aa9b), 0, 0.15, 0), mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 10), au, 0, 1.1, 0), mesh(new THREE.TorusGeometry(0.36, 0.11, 10, 24), au, 0, 2.15, 0), mesh(new THREE.BoxGeometry(0.45, 0.14, 0.12), au, 0.25, 0.55, 0), mesh(new THREE.BoxGeometry(0.34, 0.14, 0.12), au, 0.2, 0.85, 0)); return g },
+  };
+  const put = (o, h) => { const b = new THREE.Box3().setFromObject(o), k = h / (b.max.y - b.min.y), g = new THREE.Group(); o.scale.multiplyScalar(k); o.position.sub(new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2).multiplyScalar(1)).multiplyScalar(k); g.add(o); return g };
+  const up = (o, k, y) => { const g = new THREE.Group(); o.scale.setScalar(k); o.position.y = y; g.add(o); return g };
+  const keepsake = id => KEEP[id]();
   const bodyName = b => b === 'Rogue_Hooded' ? 'Rogue' : b;
-  const part = (k, x, exact) => { let r; const n = exact ? x : x === 'Head' && k === 'Rogue_Hooded' ? 'Rogue_Head_Hooded' : bodyName(k) + '_' + x; kit(k).traverse(m => { if (m.isMesh && (m.name === n || m.name === n.replace(/[.]/g, ''))) r = m }); if (!r) throw new Error('no part ' + k + ' ' + n); return r };
+  const part = (k, x, exact) => { let r; const n = exact ? x : x === 'Head' && k === 'Rogue_Hooded' ? 'Rogue_Head_Hooded' : bodyName(k) + '_' + x; kit(k).traverse(m => { if (m.isMesh && nm(m.name) === n) r = m }); if (!r) throw new Error('no part ' + k + ' ' + n); return r };
   const kitMat = k => part(k, 'Body').material, hatOf = k => part(k, k === 'Knight' ? 'Helmet' : 'Hat');
-  return { build };
+  return { build, keepsake };
 }
