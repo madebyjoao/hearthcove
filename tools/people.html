@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"../dist/lib/three.module.min.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+import * as THREE from 'three';import {clone} from 'three/addons/utils/SkeletonUtils.js';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const C='../assets/Character-Pack-Adventures/addons/kaykit_character_pack_adventures/Characters/gltf/';
+const RD=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});RD.setSize(innerWidth,innerHeight);document.body.appendChild(RD.domElement);RD.shadowMap.enabled=true;RD.shadowMap.type=THREE.PCFSoftShadowMap;RD.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xfdf0d2);scene.add(new THREE.HemisphereLight(0xffeccf,0x9a9088,1.7));const sun=new THREE.DirectionalLight(0xffe6c2,2.6);sun.position.set(5,9,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.04;sun.shadow.bias=-.0005;Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});scene.add(sun);
+const cam=new THREE.PerspectiveCamera(24,innerWidth/innerHeight,.1,200);const src={};for(const n of ['Knight','Mage','Barbarian','Rogue','Rogue_Hooded'])src[n]=await new GLTFLoader().loadAsync(C+n+'.glb');
+Object.assign(window,{THREE,clone,scene,cam,src,RD,sun});window.shot=(p,t)=>{cam.position.set(...p);cam.lookAt(...t);RD.render(scene,cam);return RD.domElement.toDataURL('image/jpeg',.92)};window.ready=1;
+</script></body></html>
