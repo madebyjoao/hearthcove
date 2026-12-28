@@ -1,0 +1,3 @@
+import {chromium} from 'playwright';const [v,o,w,h]=process.argv.slice(2);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:+w,height:+h},deviceScaleFactor:2});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>/error|warn/.test(m.type())&&console.log(m.text().slice(0,200)));
+await p.goto('http://localhost:8766/tools/isle.html?view='+v);await p.waitForFunction(()=>window.ready,null,{timeout:150000}).catch(e=>console.log('timeout'));await p.screenshot({path:o,type:'jpeg',quality:90});console.log(await p.evaluate(()=>[window.G?.length,window.cells?.size,JSON.stringify([1,2,3,4,5,6].map(a=>G.filter(c=>c.a===a).length))].join(' ')));await b.close();
