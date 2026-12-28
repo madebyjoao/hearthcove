@@ -21,3 +21,5 @@ The storm was a young **storm dragon**, a fourth breed nobody had seen for a hun
 10. Wren: a beam from the wreckage is part of the old lantern tower, with notes carved into it (Sawmill).
 11. Mirel: her star book marks a hatching every hundred years, on that very night (Tower).
 12. Sir Pip: the two extra keys. One opens the lantern on the isle (Keep). In his street line he has forty-one keys and thirty-nine doors.
+
+Built in v0.17.0: the last chapter is CHAPTERS.finale in src/story.js, played on the shore (gather, act, stepStorm in src/main.js). tools/test_ending.mjs plays it; its pictures give everything away.

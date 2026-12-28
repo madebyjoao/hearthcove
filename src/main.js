@@ -17,7 +17,7 @@ import {storyUI} from './storyui.js';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.16.0';
+const VERSION='0.17.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -303,7 +303,8 @@ function sendToRoost(i){
   const slots=R.roostSlots(S);
   if(S.roost.length<slots){S.roost.push(c);S.board[i]=null;drawItem(i);select(-1);after();town&&town.dragons();
     toast(`<img src="${icon(c)}" alt=""><div class="t tt">${CH[c.k].names[c.t]} flies home</div><div class="s tt">${R.DRAGON[c.k].per(R.DRAGON_POWER[c.t])}</div>`,2000);return}
-  modal(`<h2 class="tt">The Roost is full</h2><p>Swap a dragon? The one you pick comes back to the board.</p><div class="slots s3">${S.roost.map((d,k)=>`<button class="slot" data-k="${k}">${itemHtml(d)}</button>`).join('')}</div><p class="sm">Upgrade the Roost for more nests.</p>`);
+  modal(`<h2 class="tt">The Roost is full</h2><p>Swap a dragon? The one you pick comes back to the board.</p><div class="slots s3">${S.roost.map((d,k)=>`<button class="slot" data-k="${k}">${itemHtml(d)}</button>`).join('')}</div>${slots<3?'<p class="sm">Upgrade the Roost for more nests.</p>':''}<p style="margin:10px 0 8px">Or let ${CH[c.k].names[c.t]} fly off to see the world.</p><button class="btn blue tt" id="drFree">Set free <svg viewBox="0 0 40 40" class="bi"><use href="#i-coin"/></svg>${fmt(R.FREE_COINS[c.t])}</button>`);
+  $('drFree').onclick=()=>{if(S.board[i]!==c)return;const p=cellCenter(i),v=R.FREE_COINS[c.t];S.board[i]=null;closeModal();drawItem(i);select(-1);snd.play('coin');fly(coinImg,p,'pC',()=>{S.coins+=v;hud();bump('pC');save()});after();toast(`<img src="${icon(c)}" alt=""><div class="t tt">Goodbye, little friend!</div><div class="s tt">${CH[c.k].names[c.t]} is off to see the world</div>`,2000)};
   $('mBody').querySelectorAll('.slot').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;const old=S.roost[k];S.roost[k]=S.board[i];S.board[i]=old;drawItem(i,'pop');closeModal();select(-1);after();town&&town.dragons()});
 }
 function roostHtml(){
@@ -679,7 +680,7 @@ async function startTown(){
   const nearRoad=(x,z,m)=>LD.roadGap(x,z)<m;
   const sow={};const grow=(n,x,z,sc)=>{(sow[n]||=[]).push([x,z,sc,rnd()*6.283])};
   const BIG=['n_CommonTree_5','n_CommonTree_3','n_CommonTree_5','n_Pine_2','n_Pine_4','n_Pine_5'],LOW=['n_Bush_Common_Flowers','n_Bush_Common','n_Fern_1','n_Plant_1','n_Flower_3_Group','n_Flower_4_Group','n_Plant_7'];
-  const peaks=MOUNT.map(m=>hx(m[1],m[2]));const gates=Object.values(LD.DOOR).map(d=>hx(...d)),tall=(x,z)=>!gates.some(g=>Math.abs(g.x-x)<1.9&&z>g.z-1.2&&z<g.z+4.4)&&!peaks.some(p=>Math.hypot(p.x-x,p.z-z)<1.7)&&![snowSpot,gingerSpot].some(p=>p&&Math.hypot(p.x-x,p.z+.8-z)<1.7)&&!built(x,z,.75)&&!lotAt(x,z,.7)&&!nearRoad(x,z,.75);
+  const peaks=MOUNT.map(m=>hx(m[1],m[2]));const gates=Object.values(LD.DOOR).map(d=>hx(...d)),tall=(x,z)=>Math.hypot(x-hx(...LD.PIER).x,z-hx(...LD.PIER).z)>3.6&&!gates.some(g=>Math.abs(g.x-x)<1.9&&z>g.z-1.2&&z<g.z+4.4)&&!peaks.some(p=>Math.hypot(p.x-x,p.z-z)<1.7)&&![snowSpot,gingerSpot].some(p=>p&&Math.hypot(p.x-x,p.z+.8-z)<1.7)&&!built(x,z,.75)&&!lotAt(x,z,.7)&&!nearRoad(x,z,.75);
   for(const [k,d] of LD.RING){
     if(road.has(k)||blocked.has(k)||taken.has(k))continue;
     const p=hx(...LD.kq(k)),x=rnd(),j=()=>(rnd()-.5);
@@ -727,6 +728,14 @@ async function startTown(){
   boats[0].position.set(base.x+1.5,-.12,base.z+3.6);boats[0].rotation.y=-Math.PI/2;
   boats[1].position.set(base.x-2.8,-.12,base.z+2.6);boats[1].rotation.y=.4;
   boats[2].position.set(base.x+9,-.12,base.z+6);boats[2].rotation.y=-.9;
+  // the old lantern on the Misty Isle: only its top looks out of the clouds. It is dark until the end of the story
+  const ISLE=new THREE.Vector3(38.6,0,3.2),isleG=new THREE.Group(),isleGlow=[];{const st=new THREE.MeshStandardMaterial({color:0xb9b1a4,roughness:.95}),dk=new THREE.MeshStandardMaterial({color:0x55677c,roughness:.8}),gl=new THREE.MeshStandardMaterial({color:0x4a5866,emissive:0xffb84a,emissiveIntensity:0,roughness:.5}),add=(g,m,y)=>{const o=new THREE.Mesh(g,m);o.position.y=y;isleG.add(o);return o};
+    {const g=add(new THREE.SphereGeometry(1,22,12),new THREE.MeshStandardMaterial({color:0x6fae52,roughness:1}),.02);g.scale.set(2.5,.55,1.9);const s=add(new THREE.CylinderGeometry(1,1.1,.3,22),new THREE.MeshStandardMaterial({color:0xe4cf9a,roughness:1}),-.12);s.scale.set(2.75,1,2.15);for(const [x,z,r] of [[-1.9,.9,.42],[1.6,1.2,.36],[-1.2,1.5,.3],[2.2,.2,.45],[-2.3,-.2,.34]]){const o=add(new THREE.DodecahedronGeometry(r,0),st,.12);o.position.x=x;o.position.z=z;o.rotation.y=x}}
+    add(new THREE.CylinderGeometry(.42,.62,2.6,10),st,1.3);add(new THREE.CylinderGeometry(.62,.5,.16,10),dk,2.66);add(new THREE.CylinderGeometry(.34,.34,.62,8),gl,3.02);for(let i=0;i<6;i++){const o=add(new THREE.CylinderGeometry(.035,.035,.66,5),dk,3.03);o.position.x=Math.cos(i*1.047)*.38;o.position.z=Math.sin(i*1.047)*.38}add(new THREE.ConeGeometry(.6,.62,10),dk,3.64);add(new THREE.SphereGeometry(.08,8,6),dk,3.99);isleG.position.copy(ISLE);world.add(isleG);
+    const cv=document.createElement('canvas');cv.width=cv.height=128;const c=cv.getContext('2d'),g=c.createRadialGradient(64,64,2,64,64,63);g.addColorStop(0,'rgba(255,236,180,1)');g.addColorStop(.25,'rgba(255,205,110,.55)');g.addColorStop(1,'rgba(255,180,80,0)');c.fillStyle=g;c.fillRect(0,0,128,128);const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;
+    for(const s of [3.2,9]){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false,depthTest:s<4,opacity:0,blending:THREE.AdditiveBlending,fog:false}));m.scale.setScalar(s);m.position.set(ISLE.x,3.05,ISLE.z+.3);m.renderOrder=6;world.add(m);isleGlow.push(m)}isleGlow.m=gl}
+  let isleLit=0,isleWant=0;
+  function stepIsle(dt,t){if(!isleLit&&!isleWant)return;isleLit+=(isleWant-isleLit)*Math.min(1,dt*1.6);const n=isleLit*(.92+Math.sin(t*2.1)*.08);isleGlow.m.emissiveIntensity=n*1.6;isleGlow[0].material.opacity=n*.95;isleGlow[1].material.opacity=n*(sky.night>.4?.6:.3)}
   // clouds hiding locked land to the east, with a lock badge
   const cloudsG=new THREE.Group();world.add(cloudsG);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.96});
@@ -885,7 +894,7 @@ async function startTown(){
       e.className='mk '+(now?'now'+(can?' task':''):'lock');
       e.innerHTML=now?`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${lv<3&&(can||!lv)?'hammer':st.lv?'door':'coin'}"/></svg></div><div class="n">${p.n} · ${Math.floor(st.k*100)}%</div>`:'<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div>';
       e.onclick=()=>openPlot(p);marks.appendChild(e);mk[p.id]=e;e.userData=p});
-    const l=document.createElement('div');l.className='mk lock';l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div><div class="n">Misty Isle · Level 10</div>`;marks.appendChild(l);mk._isle=l;
+    const l=document.createElement('div');l.className='mk lock';l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div><div class="n">Misty Isle · coming soon</div>`;marks.appendChild(l);mk._isle=l;
     // public places: a finished house opens the one next door
     if(!peek)for(const id in PARKS)if(!parkObj[id]&&R.placeOpen(S,id))setPark(id);
     for(const k in mk)if(k.startsWith('p_'))delete mk[k];places.marks((k,e,at)=>{marks.appendChild(e);mk[k]=e;markAt[k]=at});
@@ -966,6 +975,10 @@ async function startTown(){
       q[i]=f(P,Q,nh+1/3)*255;q[i+1]=f(P,Q,nh)*255;q[i+2]=f(P,Q,nh-1/3)*255}
     cx.putImageData(d,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=mat.map.flipY;t.colorSpace=mat.map.colorSpace;const n=mat.clone();n.map=t;tintCache[key]=n;return n;
   }
+  function silver(mat){
+    if(!mat.map)return mat;const im=mat.map.image,cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const cx=cv.getContext('2d');cx.drawImage(im,0,0);const d=cx.getImageData(0,0,cv.width,cv.height),q=d.data;
+    for(let i=0;i<q.length;i+=4){const mx=Math.max(q[i],q[i+1],q[i+2]),mn=Math.min(q[i],q[i+1],q[i+2]);if(mx-mn<45)continue;const l=((mx+mn)/510)**.75;q[i]=Math.min(255,l*215+14);q[i+1]=Math.min(255,l*236+18);q[i+2]=Math.min(255,l*262+26)}
+    cx.putImageData(d,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=mat.map.flipY;t.colorSpace=mat.map.colorSpace;const n=mat.clone();n.map=t;n.emissive=new THREE.Color(0xffffff);n.emissiveMap=t;n.emissiveIntensity=.34;return n}
   const fliers=[];
   function cloneSkinned(src){const o=src.clone(true);o.userData.nosnow=1;const bones={};o.traverse(b=>{if(b.isBone)bones[b.name]=b});
     o.traverse(m=>{if(m.isSkinnedMesh){const sk=m.skeleton;m.bind(new THREE.Skeleton(sk.bones.map(b=>bones[b.name]),sk.boneInverses),m.bindMatrix)}});return o}
@@ -1032,10 +1045,38 @@ async function startTown(){
 stories.greet(name)}
   // a talk: the villager waits at the gate and the camera comes close
   let staged=null;
-  function stage(who,h){const w=walkers.find(x=>x.name===who);if(!w)return;places.end();closeSheet();const [q,r]=LD.DOOR[h],k=key(q,r),c=hx(q,r),land=wrap.clientWidth>wrap.clientHeight;staged=w;
+  function stage(who,h,part){if(h==='finale'){gather(part==='end');return}const w=walkers.find(x=>x.name===who);if(!w)return;places.end();closeSheet();const [q,r]=LD.DOOR[h],k=key(q,r),c=hx(q,r),land=wrap.clientWidth>wrap.clientHeight;staged=w;
     w.from=w.to=k;w.prev=null;w.t=1;w.o.position.set(c.x+.12,0,c.z-.62);w.face=new THREE.Vector3(c.x+.12,0,c.z+20);w.wait=1e9;setWalking(w,false);if(w.cheer){w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>{if(w.cheer)w.cheer.weight=0},1400)}
     goal.dist=land?4.6:7;goal.tx=c.x+(land?.3:.12);goal.tz=c.z+(land?-.25:.1)}
-  function unstage(){if(!staged)return;staged.wait=1.5;staged=null;goal.dist=fitDist()*.6}
+  function unstage(){if(crowd){scatter();return}if(!staged)return;staged.wait=1.5;staged=null;goal.dist=fitDist()*.6}
+  // ---- the last chapter: everybody on the shore, and someone who comes home ----
+  let storm=null;
+  function makeStorm(){if(storm)return storm;const o=cloneSkinned(lib.chr_dragon1);o.traverse(m=>{if(m.isMesh){m.material=silver(m.material);m.castShadow=true;m.frustumCulled=false}});o.scale.setScalar(.33);const mx=new THREE.AnimationMixer(o),a=n=>{const c=clipFor(o,n);return c&&mx.clipAction(c)};const idle=a('Flying_Idle'),yes=a('Yes');idle&&idle.play();world.add(o);o.visible=false;return storm={o,mx,idle,yes,mode:'',t:0}}
+  const pierAt=()=>hx(...LD.PIER);
+  function stormGo(mode){const s=makeStorm();s.mode=mode;s.t=0;s.from=s.o.position.clone();s.o.visible=!!mode}
+  const SV=new THREE.Vector3();
+  function stepStorm(dt,t){const s=storm;if(!s||!s.mode)return;s.t+=dt;s.mx.update(dt);const b=pierAt(),o=s.o,at=SV.set(b.x+.95,.62+Math.sin(t*1.7)*.07,b.z+1.7);let look=null;
+    if(s.mode==='come'){const k=Math.min(1,s.t/3.2),e=1-(1-k)**3;o.position.set(b.x+13,7.5,b.z-7).lerp(at,e);look=k<.9?SV.clone():null;if(k>=1)s.mode='stay'}
+    else if(s.mode==='stay')o.position.copy(at);
+    else if(s.mode==='happy'){const k=Math.min(1,s.t/2.4),a=k*Math.PI*2;o.position.set(at.x+Math.sin(a)*1.1,at.y+Math.sin(k*Math.PI)*.9,at.z+(1-Math.cos(a))*.5-.2*Math.sin(a));o.rotation.y=-.5+a;if(k>=1)s.mode='stay';return}
+    else if(s.mode==='sleep'){const k=Math.min(1,s.t/7),e=k*k*(3-2*k);o.position.copy(s.from).lerp(new THREE.Vector3(ISLE.x-1.15,1.75,ISLE.z+1.1),e);o.position.y+=Math.sin(k*Math.PI)*2.4;if(k<.97)look=new THREE.Vector3(ISLE.x,3,ISLE.z);
+      if(crowd&&!s.home){goal.tx=o.position.x+(k<.95?1.6:.8);goal.tz=o.position.z-o.position.y+(wrap.clientWidth>wrap.clientHeight?.9:1.7)}}
+    // afterwards it lives on the isle and flies a slow round over the town
+    else if(s.mode==='visit'){const a=s.t*.052,p=q=>new THREE.Vector3(6+Math.cos(q)*32,5.4+Math.sin(q*3)*.7,-1.5+Math.sin(q)*16);o.position.copy(p(a));look=p(a+.05)}
+    if(look){const d=look.sub(o.position);if(d.lengthSq()>.001)o.rotation.y=Math.atan2(d.x,d.z)}else{let d=(-.55-o.rotation.y)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;o.rotation.y+=d*Math.min(1,dt*4)}}
+  // what is true after the story: the light burns and the dragon visits
+  function epilogue(){const e=stories.ended();isleWant=e?1:0;if(e)stormGo('visit');else if(storm)stormGo('')}
+  let crowd=null;
+  function pierView(){const b=pierAt(),land=wrap.clientWidth>wrap.clientHeight;goal.dist=land?8:14;goal.tx=b.x+(land?.9:.1);goal.tz=b.z+(land?.75:1.5)}
+  function gather(ending){places.end();closeSheet();const b=pierAt(),who=ending?walkers.filter(w=>w.name!=='marlo'&&w.name!=='pip'):walkers,n=Math.ceil(who.length/2),base=key(LD.PIER[0],LD.PIER[1]-1);crowd=who;
+    who.forEach((w,i)=>{const f=i<n,j=f?i:i-n,m=f?n:who.length-n;w.from=w.to=base;w.prev=null;w.t=1;w.wait=1e9;w.o.position.set(b.x+(j-(m-1)/2)*.52,0,b.z-(f?.35:.95)-Math.abs(j-(m-1)/2)*.06);w.face=new THREE.Vector3(b.x+.6,0,b.z+30);setWalking(w,false)});
+    if(ending){const d=new Date();d.setHours(23,30);sky.fix(d);isleWant=isleLit=0;stormGo('')}pierView()}
+  function act(a){if(a==='light'){isleWant=1;const land=wrap.clientWidth>wrap.clientHeight;goal.dist=land?17:26;goal.tx=ISLE.x-1;goal.tz=ISLE.z+(land?.5:3)}
+    if(a==='come'){pierView();stormGo('come')}if(a==='happy')stormGo('happy');
+    if(a==='sleep'){stormGo('sleep');storm.home=0;goal.dist=wrap.clientWidth>wrap.clientHeight?12:19}if(a==='home'){if(storm)storm.home=1;pierView()}
+    if(a==='happy'&&crowd)crowd.forEach((w,i)=>setTimeout(()=>{if(!crowd||!w.cheer)return;w.cheer.reset().setLoop(THREE.LoopOnce,1).play();w.cheer.weight=1;setTimeout(()=>{w.cheer.weight=0},1500)},i*70))}
+  function scatter(){if(!crowd)return;crowd.forEach((w,i)=>{w.wait=1+i*.25;w.face=null});crowd=null;sky.fix(null);epilogue();goal.dist=fitDist()*.8;const b=pierAt();goal.tx=b.x;goal.tz=b.z-3}
+  epilogue();
   // gifts from good friends stand beside their gate
   const keepG=new THREE.Group();world.add(keepG);
   function keeps(){keepG.clear();for(const id of stories.keepsakes()){const h=R.HOUSE_ORDER.find(x=>R.RESIDENT[x]===id),c=hx(...LD.POS[h]),m=mergeStatic(THREE,people.keepsake(id),'','out');m.scale.setScalar(.2);m.position.set(c.x-1.02,.01,c.z+2.68);m.rotation.y=.25;keepG.add(m)}snowTown(keepG)}
@@ -1604,7 +1645,7 @@ stories.greet(name)}
      const st=c.right*2/2048*8,sx=Math.round(rig.tx/st)*st,sz=Math.round(rig.tz/st)*st;sun.position.set(sx+sky.pos[0],sky.pos[1],sz+sky.pos[2]);sun.target.position.set(sx,0,sz)}
     critters.forEach(c=>stepCritter(c,dt));
     boats.forEach((b,i)=>{if(b!==sailer){b.position.y=-.12+Math.sin(t*1.3+i*2)*.04;b.rotation.z=Math.sin(t*1.1+i)*.05}});
-    parks.step(t);stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);if((sceneT-=dt)<0){sceneT=3;pickMusic()}
+    parks.step(t);stepIsle(dt,t);stepStorm(dt,t);stepTrain(dt);stepLife(dt,t);stepSea(dt,t);sky.step(dt,t,cam,rig.tx,rig.tz);if((sceneT-=dt)<0){sceneT=3;pickMusic()}
     for(const o of Object.values(plotObj))o.traverse(m=>{if(m.userData.lift!=null){m.userData.lift+=dt;const up=Math.min(1,m.userData.lift*1.8)*9;m.position.y+=up-(m.userData.lifted||0);m.userData.lifted=up}});
     clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.2+i)*.002});
     fliers.forEach(f=>{const a=t*f.sp+f.ph;f.o.position.set(f.c.x+Math.cos(a)*f.r,f.h+Math.sin(t*1.3+f.ph)*.25,f.c.z+Math.sin(a)*f.r);f.o.rotation.y=-a;f.mx.update(dt)});
@@ -1617,7 +1658,7 @@ stories.greet(name)}
   snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
   parks.pixels(wrap.clientHeight*RD.getPixelRatio());
-  town={stage,unstage,keeps,goHouse,setPark,places,idle:()=>!inside&&!peek&&!flying,people,walkers:()=>walkers,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={act,epilogue,stage,unstage,keeps,goHouse,setPark,places,idle:()=>!inside&&!peek&&!flying,people,walkers:()=>walkers,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up

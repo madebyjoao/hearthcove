@@ -48,6 +48,8 @@ export const EGG_CHANCE = { 1: 0.01, 2: 0.03, 3: 0.05 };
 export const ORDER_EGG = 0.12;
 export const roostSlots = S => Math.min(3, S.plots.roost || 0);
 export const power = (S, b) => S.roost.filter(d => d.k === b).reduce((a, d) => a + DRAGON_POWER[d.t], 0);
+// with a full Roost, a dragon can be set free: it can't be merged, burned or used in any other way
+export const FREE_COINS = [0, 0, 60, 130, 280, 600];
 export const emberRate = S => 0.5 * power(S, 'ember') / 60;   // free taps per second
 export const tideRate = S => 0.5 * power(S, 'tide') / 60;     // energy per second
 export const goldMult = S => 1 + 0.05 * power(S, 'gold');
