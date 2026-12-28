@@ -1,0 +1,8 @@
+// a save with the first four houses finished, so the Misty Isle is open. mid(): halfway through the Flower Meadow
+import * as R from '../src/rules.js'; import * as M from '../src/isle.js'; import * as ST from '../src/story.js';
+export function roostDone(now = Date.now()) { const S = R.fresh(now); for (const h of R.HOUSE_ORDER.slice(0, 4)) { S.plots[h] = 3; for (const r of R.ROOMS.filter(r => r.b === h)) S.rooms[r.id] = Object.fromEntries(r.spots.map(s => [s, 0])) } S.coins = 2480; S.gems = 96; S.lvl = 9; S.ph = 1; for (const g of ['sea', 'forge']) S.unl[g] = 1; S.roost = [{ k: 'ember', t: 3 }]; return S }
+export function mid(now = Date.now()) {
+  const S = roostDone(now), I = M.sail(S), old = now - 1e6; I.tut = { merge: 1, clear: 1, light: 1, egg: 1, src: 1 }; for (const id of ['b1', 'b2', 'b3', 'b4', 'm1', 'm2', 'm3', 'm4']) { I.light = 1e4; M.clearPatch(S, id, old) }
+  I.ruin.boat = { got: { 0: 2, 1: 1 }, done: 1 }; I.done[1] = 1; I.light = 190; I.dr = [{ k: 'ember', t: 2 }, { k: 'ember', t: 2 }, { k: 'ember', t: 2 }, { k: 'tide', t: 3 }]; for (const k in I.b) if (I.b[k].k === 'ember') delete I.b[k];
+  const put = (k, c) => { if (!I.b[k] && M.isOpen(I, k)) I.b[k] = c }; put('-3,7', { k: 'flower', t: 3, r: old }); put('-2,6', { k: 'flower', t: 4, r: old }); put('0,6', { k: 'stone', t: 2 }); put('-1,6', { k: 'wood', t: 3 }); put('-2,7', { k: 'stone', t: 0 }); put('-5,9', { k: 'tre', t: 0 }); put('1,3', { k: 'flower', t: 5, r: old }); put('-3,4', { k: 'stone', t: 3 }); put('0,5', { k: 'wood', t: 4 }); I.crates = 2; I.boat = 1; I.bag = [{ k: 'wood', t: 0 }, { k: 'tide', t: 0 }]; return S;
+}

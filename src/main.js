@@ -6,6 +6,7 @@ import {LOOK,STYLE_NAMES} from './rooms.js';
 import {buildHouse,buildRuin,buildYard,mergeStatic,makeStyler,stepCritter,chimneyTops,houseHeight,HOUSES,piece} from './houses.js';
 import {grandPieces} from './grand.js';
 import {makeSky} from './sky.js';
+import {isleUI} from './isleview.js';
 import * as FE from './fest.js';
 import {festUI} from './festui.js';
 import {makeSound} from './sound.js';
@@ -17,7 +18,7 @@ import {storyUI} from './storyui.js';
 {
 const $=id=>document.getElementById(id);
 const I=window.ICONS;
-const VERSION='0.17.0';
+const VERSION='0.18.0';
 const SAVE='hearthcove-preview-v1'; // keep this key: saves must survive updates
 $('ver').textContent='v'+VERSION;
 if(navigator.standalone)document.documentElement.classList.add('sa');
@@ -436,7 +437,7 @@ $('orders').addEventListener('click',e=>{
   const card=b.closest('.ord'),cr=card.getBoundingClientRect();
   o.wants.forEach(w=>{const i=S.board.findIndex(c=>c&&!c.g&&!c.s&&c.k===w.k&&c.t===w.t);if(i>=0){const p=cellCenter(i);S.board[i]=null;drawItem(i);
     flyTo(I[CH[w.k].items[w.t]],p,{getBoundingClientRect:()=>({left:cr.left,top:cr.top,width:60,height:60})})}});
-  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=o.story?0:FE.earnFlakes(S,o);hit('serve');stories.served(o);snd.play('serve');snd.play('coin',{at:.45,v:.7});save();
+  const oc=Math.round(o.coins*R.goldMult(S));S.orders=S.orders.filter(x=>x!==o);S.coins+=oc;S.energy+=o.e;if(o.egg)S.gifts.push({k:o.egg,t:0});const ups=R.addXp(S,o.xp),fk=o.story?0:FE.earnFlakes(S,o);hit('serve');stories.served(o);town?.isle.served();snd.play('serve');snd.play('coin',{at:.45,v:.7});save();
   setTimeout(()=>{
     card.classList.add('out');
     const p={x:cr.left+cr.width/2,y:cr.top+cr.height/2};
@@ -851,12 +852,12 @@ async function startTown(){
   function townResize(){const w=wrap.clientWidth,h=wrap.clientHeight;if(w===lastW&&h===lastH)return;lastW=w;lastH=h;resize();
     const por=w<h,f=fitDist();
     if(por!==wasPortrait){wasPortrait=por;goal.dist=rig.dist=f}
-    else goal.dist=Math.min(Math.max(goal.dist,f*.45),f*1.9);if(inside)fitRoomCam()}
+    else goal.dist=Math.min(Math.max(goal.dist,f*.45),f*1.9);if(inside)fitRoomCam();isle.resize()}
   const ptrs=new Map();let pinch0=0,dist0=0,tapStart=null;
-  wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);if(inside)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);if(inside||isle.on())return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size===1)tapStart={x:e.clientX,y:e.clientY,t:performance.now()};
     if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);dist0=goal.dist;tapStart=null}});
-  wrap.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p||inside)return;
+  wrap.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p||inside||isle.on())return;
     if(ptrs.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;const k=goal.dist/wrap.clientHeight*1.1;
       goal.tx-=dx*k;goal.tz-=dy*k/Math.sin(rig.el);goal.tx=Math.max(-30,Math.min(38,goal.tx));goal.tz=Math.max(-22,Math.min(21,goal.tz));
       if(tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>10)tapStart=null}
@@ -864,7 +865,7 @@ async function startTown(){
     if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.15),dist0*pinch0/d))}});
   const up=e=>{ptrs.delete(e.pointerId);if(tapStart&&ptrs.size===0&&performance.now()-tapStart.t<400)pick(e.clientX,e.clientY);if(ptrs.size===0)tapStart=null};
   wrap.addEventListener('pointerup',up);wrap.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);tapStart=null});
-  wrap.addEventListener('wheel',e=>{e.preventDefault();if(inside)return;const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.15),goal.dist*(1+e.deltaY*.001)))},{passive:false});
+  wrap.addEventListener('wheel',e=>{e.preventDefault();if(inside||isle.on())return;const f=fitDist();goal.dist=Math.max(f*.4,Math.min(f*(cam.aspect<1?1.45:1.15),goal.dist*(1+e.deltaY*.001)))},{passive:false});
   const ray=new THREE.Raycaster();
   function pick(x,y){const r=wrap.getBoundingClientRect();ray.setFromCamera({x:(x-r.left)/r.width*2-1,y:-(y-r.top)/r.height*2+1},cam);
     const wh=ray.intersectObjects(walkPick,false)[0];if(wh){talk(wh.object.userData.walker);return}
@@ -894,7 +895,7 @@ async function startTown(){
       e.className='mk '+(now?'now'+(can?' task':''):'lock');
       e.innerHTML=now?`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${lv<3&&(can||!lv)?'hammer':st.lv?'door':'coin'}"/></svg></div><div class="n">${p.n} · ${Math.floor(st.k*100)}%</div>`:'<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div>';
       e.onclick=()=>openPlot(p);marks.appendChild(e);mk[p.id]=e;e.userData=p});
-    const l=document.createElement('div');l.className='mk lock';l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-lock"/></svg></div><div class="n">Misty Isle · coming soon</div>`;marks.appendChild(l);mk._isle=l;
+    const l=document.createElement('div'),go=isle.M.canSail(S,R);l.className='mk '+(go?'sail':'lock');l.innerHTML=`<div class="b"><svg viewBox="0 0 40 40"><use href="#i-${go?'boat':'lock'}"/></svg></div><div class="n">Misty Isle${go?'':' · after the Dragon Roost'}</div>`;l.onclick=()=>go?isle.open():toast('<div class="t tt">Misty Isle</div><div class="s tt">The mist lifts when the Dragon Roost is finished</div>',2200);marks.appendChild(l);mk._isle=l;isle.button();
     // public places: a finished house opens the one next door
     if(!peek)for(const id in PARKS)if(!parkObj[id]&&R.placeOpen(S,id))setPark(id);
     for(const k in mk)if(k.startsWith('p_'))delete mk[k];places.marks((k,e,at)=>{marks.appendChild(e);mk[k]=e;markAt[k]=at});
@@ -1609,6 +1610,9 @@ stories.greet(name)}
     else{buildSpot(room,spot);drawRoomUI()}
     fly(I.bolt1,p,'pE',()=>{bump('pE')});
   }
+  // the Misty Isle: its own scene and screen (isleview.js)
+  const istyle=makeStyler(THREE),isle=isleUI({THREE,R,I,$,S:()=>S,RD,wrap,get,nget,kget,iget,load:loadInterior,clone:t=>cloneSkinned(lib[t>=4?'chr_dragon2':'chr_dragon1']),tinted,clip:clipFor,boat:c=>{const g=boat(c);world.remove(g);return g},build:spec=>buildHouse(THREE,spec,kget,3,istyle),style:istyle,mergeStatic,
+    tile:()=>{let m0;lib.hex_grass.traverse(m=>{if(m.isMesh)m0=[].concat(m.material)[0]});return m0},sky,snd,toast,modal,closeModal,hud,save,burst,flyTo,hit,fade,wait,coinImg,gemImg,fmt,idle:()=>!inside&&!peek&&!flying&&!$('board').classList.contains('on'),shadow:()=>{shadowNow=true},enter(){closeSheet();closeModal()},leave(){hud();buildMarks();drawOrders();resize();shadowNow=true}});
   buildMarks();
   const clock=new THREE.Clock();
   function frame(){
@@ -1627,6 +1631,7 @@ stories.greet(name)}
   const T0={paused:!!window.__testPause,time:0};                 // tests pause the loop and step it themselves
   function tick(dt){
     const t=T0.time+=dt;
+    if(isle.on()){isle.tick(dt);return}
     if(inside){
       houseVill.forEach(m=>m.update(dt));(yardCache?.g.userData.critters||[]).forEach(c=>stepCritter(c,dt));stepRoomCam(dt);stepAvatar(dt);
       for(let i=swirls.length-1;i>=0;i--){const s=swirls[i];s.userData.t+=dt;const k=s.userData.t;s.children.forEach(p=>{const a=p.userData.k/18*6.283+k*6,r=1.6-k*.9;p.position.set(Math.cos(a)*r,k*3+p.userData.k*.06,Math.sin(a)*r);p.scale.setScalar(Math.max(.01,1-k*.8))});if(k>1.2){s.parent&&s.parent.remove(s);swirls.splice(i,1)}}
@@ -1658,7 +1663,7 @@ stories.greet(name)}
   snowTown(world);sky.ready=1;S.set||={};sky.options(S.set);snd.options(S.set);
   frame();
   parks.pixels(wrap.clientHeight*RD.getPixelRatio());
-  town={act,epilogue,stage,unstage,keeps,goHouse,setPark,places,idle:()=>!inside&&!peek&&!flying,people,walkers:()=>walkers,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
+  town={act,epilogue,stage,unstage,keeps,goHouse,setPark,places,isle,idle:()=>!inside&&!peek&&!flying&&!isle.on(),people,walkers:()=>walkers,houseHello,houseParty,land:()=>({LD,plaza:[gingerSpot,snowSpot]}),lot:id=>LD.LOTS[PARKS[id].after],sky,festDeco,lookPlaza(){goal.tx=0;goal.tz=.4;goal.dist=fitDist()*.42},animalScreen:()=>critters.map(c=>{const v=c.o.getWorldPosition(new THREE.Vector3());v.y+=.16;v.project(cam);const r=wrap.getBoundingClientRect();return {kind:c.kind,x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}).filter(a=>a.x>90&&a.x<r0().x-90&&a.y>(innerHeight<500?90:230)&&a.y<r0().y-110&&document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS'),animals:()=>critters.map(c=>({kind:c.kind,x:c.o.position.x,z:c.o.position.z,idle:!!c.idle})),room:k=>focusRoom(k),rebuild(){PLOTS.forEach(p=>setPlot(p,false));buildMarks()},inside:()=>inside,enter:enterBuilding,exit:exitRoom,pick:s=>openPick(s),buy:s=>buy(s),resize:townResize,open:id=>openPlot(PLOTS.find(p=>p.id===id)),refresh(){buildMarks();resize()},dragons,life:()=>({walkers:walkers.map(w=>[w.name,+w.o.position.x.toFixed(1),+w.o.position.z.toFixed(1)]),gulls:gulls.length,boat:[+sailer.position.x.toFixed(1),+sailer.position.z.toFixed(1)],head:(()=>{const d=new THREE.Vector3(1,0,0).applyQuaternion(sailer.quaternion);return [+d.x.toFixed(2),+d.z.toFixed(2)]})(),puffs:puffsS.length,fan:plotObj.windmill.children.some(c=>c.userData.part==='fan')}),reopen(){if(openP&&sheet.classList.contains('on'))openPlot(openP)}};
   window.__town=Object.assign(T0,{RD,scene,cam,rig,goal,boats,tick,rScene,rCam,step(sec,fps=12){T0.paused=true;const r=RD.render;RD.render=()=>{};for(let k=0;k<sec*fps;k++)tick(1/fps);RD.render=r;RD.shadowMap.needsUpdate=true;tick(.001);return {calls:RD.info.render.calls,tris:RD.info.render.triangles}}});
   $('lbar').style.width='100%';setTimeout(()=>$('loading').remove(),150);
   // first look at the calendar: returning players see today's gift as soon as the town is up
